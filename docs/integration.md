@@ -14,7 +14,11 @@ The installer is pinned to the inspected Ariadne source structure. If an anchor 
 
 ## Runtime
 
-Run VRL separately on port 18791. Open Visual Reference Library from Create. Ariadne proxies the library at `/vrl/` using the configured loopback origin. A stopped VRL service produces a service-unavailable response. Starting the library does not start ComfyUI or the video renderer.
+Run VRL separately on port 18791 or let the bridge start it on demand. Open Visual Reference Library from Create. Ariadne proxies the library at `/vrl/` using the configured loopback origin. Starting the library does not start ComfyUI or the video renderer.
+
+The bridge also starts VRL on demand if no compatible service is listening. It looks for a sibling `VRL` checkout and uses the Ariadne Python interpreter. Set `ARIADNE_VRL_ROOT` to override the checkout location and `ARIADNE_VRL_DATA` to override the data directory. The default data directory is `VRL/data`. A local `config.local.json` is loaded when present. Startup diagnostics go to `service.log` in the data directory.
+
+A service started independently is reused and remains independent of Ariadne shutdown. A service launched by the bridge is stopped when the core exits normally. The interpreter must have Pillow installed. Restart the Ariadne core to activate bridge changes. The recovery page offers a retry if startup fails.
 
 Image Studio sends the selected approved asset ID with the generation request. The backend rechecks approval, retrieves the bytes and uploads them to the existing ComfyUI process. Its image-to-image workflow scales and centre-crops the reference to the chosen dimensions and uses a denoise value of 0.65. The provenance sidecar records the reference ID and workflow. Unselected requests retain the existing text-to-image workflow.
 

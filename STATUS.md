@@ -10,6 +10,10 @@
 
 ## Verification
 
+The unavailable-library screenshot was traced to an absent standalone service. VRL is now running on loopback port 18791. The standalone page and the running Ariadne proxy returned HTTP 200, and the built-in browser displayed the gallery and registration controls. A hidden-interpreter logging failure encountered during launch was corrected.
+
+The bridge now supports on-demand startup and a readable recovery page. Six automated tests passed, including launching and stopping an owned service. The new bridge code requires the next Ariadne core restart to activate. The currently running proxy works with the independently started service.
+
 On 2026-12-27, five automated tests passed. They cover registration, duplicate detection, path confinement, source changes, reference versions, approvals, history, HTTP access and a simulated ComfyUI upload. Python compilation and JavaScript syntax checks passed for the staged Ariadne changes.
 
 The built-in browser displayed the standalone gallery and asset detail controls. A separate temporary-catalogue check linked an existing local photograph, approved it, retrieved it through the Ariadne adapter, produced a CPU-simulated candidate and registered it as a reusable version. The original SHA-256 remained unchanged. No photo archive files were modified.

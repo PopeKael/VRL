@@ -1,7 +1,9 @@
 import io
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import socket
 import tempfile
 import threading
 import unittest
@@ -14,6 +16,23 @@ from vrl.server import handler_for
 
 
 class BridgeTests(unittest.TestCase):
+    def test_launch_and_stop_owned_standalone_service(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            root = Path(__file__).resolve().parents[1]
+            with patch.object(bridge, "BASE", f"http://127.0.0.1:{port}"), patch.dict(os.environ, {
+                "ARIADNE_VRL_ROOT":str(root), "ARIADNE_VRL_DATA":temp
+            }):
+                try:
+                    bridge.ensure_running()
+                    self.assertTrue(bridge._ready())
+                    self.assertIsNotNone(bridge._child)
+                    self.assertTrue((Path(temp) / "catalogue.sqlite3").exists())
+                finally:
+                    bridge._stop_owned()
+
     def test_proxy_and_comfy_upload(self):
         with tempfile.TemporaryDirectory() as temp:
             library = Library(Path(temp))

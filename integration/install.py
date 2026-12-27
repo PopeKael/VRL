@@ -47,7 +47,10 @@ def changes(original):
         except ValueError as exc:
             self.send_json({"error": str(exc)}, 400)
         except OSError:
-            self.send_json({"error": "VRL service unavailable. Start the standalone library."}, 503)
+            if self.command == "GET" and urlparse(self.path).path == "/vrl/":
+                self.send_bytes(vrl_bridge.unavailable_page(), "text/html; charset=utf-8", 503)
+            else:
+                self.send_json({"error": "VRL service unavailable. Check the library service log."}, 503)
         return True
 
 ''' + anchor)

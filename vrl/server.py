@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sys
 from urllib.parse import parse_qs, urlsplit
 
 from .library import CATEGORIES, KINDS, MAX_BYTES, Conflict, Library, encode
@@ -16,6 +17,11 @@ ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 
 def handler_for(library):
     class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            # pythonw has no stderr unless the launcher redirects it.
+            if sys.stderr is not None:
+                super().log_message(format, *args)
+
         def reply(self, status, data, content_type="application/json; charset=utf-8"):
             if not isinstance(data, bytes):
                 data = encode(data).encode("utf-8")
@@ -63,7 +69,7 @@ def handler_for(library):
                     self.reply(200, (WEB / file).read_bytes(), mime)
                     return
                 if method == "GET" and path == "/api/v1/info":
-                    result = {"api_version": 1, "categories": CATEGORIES, "kinds": KINDS,
+                    result = {"service": "visual-reference-library", "api_version": 1, "categories": CATEGORIES, "kinds": KINDS,
                               "roots": list(library.roots), "max_bytes": MAX_BYTES}
                 elif method == "GET" and path == "/api/v1/assets":
                     get = lambda key, default="": query.get(key, [default])[0]
