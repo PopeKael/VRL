@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import os
@@ -55,6 +56,12 @@ class BridgeTests(unittest.TestCase):
             try:
                 with patch.object(bridge, "BASE", f"http://127.0.0.1:{server.server_port}"):
                     self.assertEqual(bridge.proxy_path("/vrl/api/v1/assets?q=hero"), "/api/v1/assets?q=hero")
+                    target = bridge.proxy_path("/vrl/api/v1/inspect")
+                    request = json.dumps({"filename":"test.png", "data":base64.b64encode(image.getvalue()).decode()}).encode()
+                    status, _, body = bridge.request(target, "POST", request, "application/json")
+                    self.assertEqual(status, 200)
+                    self.assertEqual(json.loads(body)["duplicate_id"], asset["id"])
+                    self.assertEqual(library.assets()["total"], 1)
                     with self.assertRaises(ValueError):
                         bridge.proxy_path("/vrl/../../secret")
                     with self.assertRaises(ValueError):

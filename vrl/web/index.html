@@ -7,9 +7,11 @@
 <p>Organise reusable visual references while keeping originals in place.</p></div>
 <button id="add">Register asset</button></header>
 <main>
+<p id="service-notice" class="error" role="status" hidden></p>
 <section class="filters" aria-label="Gallery filters">
 <input id="search" placeholder="Search titles, tags and references" aria-label="Search">
-<select id="kind" aria-label="Asset type"><option value="">All asset types</option></select>
+<select id="kind" aria-label="Asset origin"><option value="">All origins</option></select>
+<select id="purpose" aria-label="Production purpose"><option value="">All purposes</option></select>
 <select id="category" aria-label="Category"><option value="">All categories</option></select>
 <select id="approval" aria-label="Approval"><option value="">All states</option><option value="true">Approved</option><option value="false">Pending</option></select>
 </section>
@@ -17,17 +19,37 @@
 <button id="more" hidden>Load more</button>
 </main>
 <dialog id="register"><form id="register-form">
-<h2>Register asset</h2>
+<div class="register-heading"><h2>Register asset</h2>
+<p>Select a source, inspect its metadata, then review the editable values.</p></div>
+<section class="source-panel" aria-label="Source and inspection">
 <label>Source<select id="source-mode"><option value="upload">Upload a copy</option><option value="link">Link existing file</option></select></label>
 <label id="upload-field">Image<input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label id="sidecar-field">Optional companion files<input id="sidecars" type="file" multiple accept=".json,.xmp,.txt"></label>
 <div id="link-fields" hidden><label>Source root<select id="root"></select></label>
 <label>Relative path<input id="path" placeholder="Family/portrait.jpg"></label></div>
-<label>Title<input id="title" required maxlength="200"></label>
-<label>Type<select id="reg-kind"></select></label>
-<label>Tags<input id="reg-tags" placeholder="portrait, studio"></label>
-<label>Provenance notes<input id="provenance" placeholder="Source or generation details"></label>
-<div class="actions"><button type="submit">Register</button><button type="button" data-close="register">Cancel</button></div>
+<div class="actions"><button id="inspect" type="button">Inspect image</button></div>
+<div id="inspection-visual" hidden>
+<div class="inspection-preview"><img id="inspect-preview" alt="Selected image thumbnail"></div>
+<p id="inspect-info"></p>
+<details><summary>Extracted source metadata · read only</summary><pre id="inspect-metadata"></pre></details>
+</div>
+</section>
+<section id="review" hidden>
+<h3>Review registration</h3>
+<p class="hint">Labels identify where suggestions came from. All values below are editable.</p>
+<label>Title <small id="title-source"></small><input id="title" required maxlength="200"></label>
+<label>Description <small id="description-source"></small><textarea id="reg-description" maxlength="4000"></textarea></label>
+<label>Tags <small id="tags-source"></small><input id="reg-tags" placeholder="portrait, studio"></label>
+<div class="review-grid"><label>Asset origin <small id="origin-source"></small><select id="reg-origin"></select></label>
+<label>Production purpose<select id="reg-purpose"></select></label></div>
+<label class="check"><input id="reg-approved" type="checkbox"> Approve for reuse</label>
+<label>Editable provenance (JSON) <small id="provenance-source"></small><textarea id="provenance" rows="4"></textarea></label>
+</section>
+<div class="register-footer">
+<div class="actions"><button id="register-submit" type="submit" hidden>Register reviewed asset</button><button type="button" data-close="register">Cancel</button></div>
+<button id="open-duplicate" type="button" hidden>Open existing asset</button>
 <p class="error" id="register-error" role="alert"></p>
+</div>
 </form></dialog>
 <dialog id="detail"><form id="detail-form">
 <h2>Asset details</h2><img id="preview" alt="Asset preview">
@@ -35,8 +57,12 @@
 <label>Title<input id="edit-title" required maxlength="200"></label>
 <label>Description<textarea id="edit-description"></textarea></label>
 <label>Tags<input id="edit-tags"></label>
+<div class="review-grid"><label>Asset origin<select id="edit-origin"></select></label>
+<label>Production purpose<select id="edit-purpose"></select></label></div>
+<label>Provenance (JSON)<textarea id="edit-provenance" rows="3"></textarea></label>
+<details><summary>Original extracted metadata</summary><pre id="detail-metadata"></pre></details>
 <label class="check"><input id="edit-approved" type="checkbox"> Approved for reuse</label>
-<div class="actions"><button type="submit">Save asset</button><button type="button" data-close="detail">Close</button></div>
+<div class="actions"><button id="save-asset" type="submit">Save asset</button><button type="button" data-close="detail">Close</button></div>
 <hr><h3>Reference identity</h3>
 <label>Group with<select id="existing"><option value="">Create a new reference</option></select></label>
 <div id="new-ref"><label>Reference name<input id="ref-name"></label><label>Category<select id="ref-category"></select></label></div>

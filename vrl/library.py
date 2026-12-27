@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
+import base64
+import binascii
 import io
 import json
 from pathlib import Path
@@ -9,9 +11,12 @@ import sqlite3
 import uuid
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from . import metadata
 
 CATEGORIES = ("characters", "environments", "objects", "costumes", "poses", "visual styles")
 KINDS = ("photograph", "generated", "production")
+ORIGINS = ("photograph", "generated", "other")
+PURPOSES = ("unspecified", "reference", "production", "other")
 MAX_BYTES = 24 * 1024 * 1024
 FORMATS = {"PNG": ("image/png", ".png"), "JPEG": ("image/jpeg", ".jpg"), "WEBP": ("image/webp", ".webp")}
 
@@ -72,7 +77,6 @@ CREATE TABLE IF NOT EXISTS events(
  seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, entity_id TEXT NOT NULL,
  action TEXT NOT NULL, snapshot TEXT NOT NULL, created_at TEXT NOT NULL
 );
-PRAGMA user_version=1;
 """
 
 
@@ -88,9 +92,18 @@ class Library:
         self.db = self.data / "catalogue.sqlite3"
         with self.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1):
+            if version not in (0, 1, 2):
                 raise ValueError("Unsupported catalogue version.")
             db.executescript(SCHEMA)
+            if version < 2:
+                db.execute("BEGIN IMMEDIATE")
+                if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+                    db.execute("ALTER TABLE assets ADD COLUMN origin TEXT NOT NULL DEFAULT 'other'")
+                    db.execute("ALTER TABLE assets ADD COLUMN purpose TEXT NOT NULL DEFAULT 'unspecified'")
+                    db.execute("ALTER TABLE assets ADD COLUMN source_metadata TEXT NOT NULL DEFAULT '{}'")
+                    db.execute("UPDATE assets SET origin=kind WHERE kind IN ('photograph','generated')")
+                    db.execute("UPDATE assets SET purpose='production' WHERE kind='production'")
+                    db.execute("PRAGMA user_version=2")
 
     @contextmanager
     def connect(self):
@@ -113,7 +126,7 @@ class Library:
         if row is None:
             raise KeyError("Record not found.")
         item = dict(row)
-        for key in ("tags", "provenance", "snapshot"):
+        for key in ("tags", "provenance", "snapshot", "source_metadata"):
             if key in item:
                 item[key] = json.loads(item[key])
         if "approved" in item:
@@ -132,18 +145,11 @@ class Library:
             raise ValueError("Source file is outside its root or unavailable.")
         return path
 
-    def register(self, fields, data=None):
-        kind = fields.get("kind")
-        if kind not in KINDS:
-            raise ValueError("Choose photograph, generated or production.")
-        title = str(fields.get("title") or "").strip()[:200]
-        if not title:
-            raise ValueError("Title is required.")
-        tags = clean_tags(fields.get("tags", []))
-        provenance = fields.get("provenance", {})
-        if not isinstance(provenance, dict) or len(encode(provenance)) > 32000:
-            raise ValueError("Provenance must be a small JSON object.")
+    def prepare(self, fields, data=None):
         root, relative = None, ""
+        sidecars = []
+        filename = str(fields.get("filename") or fields.get("title") or "image")
+        directory = str(fields.get("directory") or "")
         if data is None:
             root = fields.get("root")
             if not isinstance(root, str) or root not in self.roots:
@@ -153,8 +159,61 @@ class Library:
                 raise ValueError("Image exceeds 24 MiB.")
             data = path.read_bytes()
             relative = path.relative_to(self.roots[root]).as_posix()
+            filename, directory = path.name, str(Path(relative).parent)
+            candidates = [path.with_suffix(ext) for ext in metadata.SIDECAR_EXTENSIONS]
+            candidates += [Path(str(path) + ".json")]
+            for candidate in candidates:
+                resolved = candidate.resolve()
+                if resolved.is_relative_to(self.roots[root]) and resolved.is_file():
+                    if resolved.stat().st_size > metadata.MAX_SIDECAR:
+                        continue
+                    sidecars.append(metadata.parse_sidecar(candidate.name, resolved.read_bytes()))
+        else:
+            supplied = fields.get("sidecars", [])
+            if not isinstance(supplied, list) or len(supplied) > 4:
+                raise ValueError("Select up to four sidecars.")
+            for entry in supplied:
+                try:
+                    raw = base64.b64decode(entry["data"], validate=True)
+                    sidecars.append(metadata.parse_sidecar(entry["name"], raw))
+                except (KeyError, TypeError, binascii.Error) as exc:
+                    raise ValueError("Invalid sidecar.") from exc
         (mime, ext), (width, height) = inspect_image(data)
+        inspection = metadata.inspect(data, filename, sidecars, directory)
+        return data, root, relative, (mime, ext, width, height), inspection
+
+    def inspect(self, fields, data=None):
+        data, _, _, _, result = self.prepare(fields, data)
+        result["facts"]["sha256"] = hashlib.sha256(data).hexdigest()
+        with self.connect() as db:
+            row = db.execute("SELECT id FROM assets WHERE sha256=?", (result["facts"]["sha256"],)).fetchone()
+            result["duplicate_id"] = row["id"] if row else None
+        return result
+
+    def register(self, fields, data=None):
+        legacy = fields.get("kind")
+        origin = fields.get("origin", legacy if legacy in ("photograph", "generated") else "other")
+        purpose = fields.get("purpose", "production" if legacy == "production" else "unspecified")
+        if origin not in ORIGINS or purpose not in PURPOSES or (legacy is not None and legacy not in KINDS):
+            raise ValueError("Choose a valid origin and purpose.")
+        kind = origin if origin in ("photograph", "generated") else "production"
+        title = str(fields.get("title") or "").strip()[:200]
+        if not title:
+            raise ValueError("Title is required.")
+        tags = clean_tags(fields.get("tags", []))
+        provenance = fields.get("provenance", {})
+        if not isinstance(provenance, dict) or len(encode(provenance)) > 100000:
+            raise ValueError("Provenance must be a small JSON object.")
+        approved = fields.get("approved", False)
+        if not isinstance(approved, bool):
+            raise ValueError("Approval must be a boolean.")
+        data, root, relative, dimensions, inspection = self.prepare(fields, data)
+        mime, ext, width, height = dimensions
+        source_metadata = inspection["facts"]
         digest = hashlib.sha256(data).hexdigest()
+        if fields.get("expected_sha256") and fields["expected_sha256"] != digest:
+            raise Conflict("Source changed after inspection. Inspect it again.")
+        source_metadata["sha256"] = digest
         ident = uid()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -170,9 +229,12 @@ class Library:
                 except FileExistsError:
                     if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
                         raise Conflict("Managed file has changed.")
-            db.execute("INSERT INTO assets VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            db.execute("""INSERT INTO assets(id,sha256,kind,title,description,tags,provenance,approved,root,
+                       relative_path,mime,width,height,created_at,origin,purpose,source_metadata)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                        (ident, digest, kind, title, str(fields.get("description") or "")[:4000],
-                        encode(tags), encode(provenance), 0, root, relative, mime, width, height, now()))
+                        encode(tags), encode(provenance), int(approved), root, relative, mime, width, height, now(),
+                        origin, purpose, encode(source_metadata)))
             item = self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (ident,)).fetchone())
             self.event(db, "asset", ident, "registered", item)
             return item
@@ -200,7 +262,7 @@ class Library:
             im.convert("RGB").save(out, format="JPEG", quality=82)
             return out.getvalue()
 
-    def assets(self, query="", kind="", approved=None, category="", offset=0, limit=60):
+    def assets(self, query="", kind="", approved=None, category="", offset=0, limit=60, origin="", purpose=""):
         with self.connect() as db:
             rows = [self.unpack(r) for r in db.execute("SELECT * FROM assets ORDER BY created_at DESC")]
             links = {}
@@ -209,8 +271,10 @@ class Library:
         result = []
         for item in rows:
             item["references"] = links.get(item["id"], [])
-            haystack = encode([item["title"], item["description"], item["tags"], item["references"]]).casefold()
+            haystack = encode([item["title"], item["description"], item["tags"], item["origin"], item["purpose"], item["references"]]).casefold()
             if query.casefold() not in haystack or kind and item["kind"] != kind:
+                continue
+            if origin and item["origin"] != origin or purpose and item["purpose"] != purpose:
                 continue
             if approved is not None and item["approved"] != approved:
                 continue
@@ -232,8 +296,14 @@ class Library:
                 raise ValueError("Approval must be a boolean.")
             if not approved and db.execute("SELECT 1 FROM refs WHERE master_id=?", (ident,)).fetchone():
                 raise Conflict("Choose another master before removing approval.")
-            db.execute("UPDATE assets SET title=?,description=?,tags=?,approved=? WHERE id=?",
-                       (title, str(fields.get("description", item["description"]))[:4000], encode(tags), int(approved), ident))
+            origin, purpose = fields.get("origin", item["origin"]), fields.get("purpose", item["purpose"])
+            provenance = fields.get("provenance", item["provenance"])
+            if origin not in ORIGINS or purpose not in PURPOSES or not isinstance(provenance, dict) or len(encode(provenance)) > 100000:
+                raise ValueError("Invalid origin, purpose or provenance.")
+            kind = origin if origin in ("photograph", "generated") else "production"
+            db.execute("UPDATE assets SET title=?,description=?,tags=?,approved=?,origin=?,purpose=?,kind=?,provenance=? WHERE id=?",
+                       (title, str(fields.get("description", item["description"]))[:4000], encode(tags), int(approved),
+                        origin, purpose, kind, encode(provenance), ident))
             item = self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (ident,)).fetchone())
             self.event(db, "asset", ident, "updated", item)
             return item

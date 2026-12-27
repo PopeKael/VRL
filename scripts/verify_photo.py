@@ -37,8 +37,13 @@ def main():
             with urllib.request.urlopen(req) as response:
                 return json.load(response)
         try:
+            inspected = api("inspect", "POST", {"root":"source", "path":photo.name})
+            assert inspected["facts"]["sha256"] == before
+            assert library.assets()["total"] == 0
             asset = api("assets", "POST", {"kind":"photograph", "title":"Verification photo",
-                                            "root":"source", "path":photo.name})
+                                            "root":"source", "path":photo.name,
+                                            "expected_sha256":inspected["facts"]["sha256"]})
+            assert api("inspect", "POST", {"root":"source", "path":photo.name})["duplicate_id"] == asset["id"]
             api("assets/" + asset["id"], "PATCH", {"approved":True})
             ref = api("references", "POST", {"name":"Verification reference", "category":"objects",
                         "asset_ids":[asset["id"]], "master_id":asset["id"]})

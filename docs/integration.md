@@ -7,10 +7,12 @@ The installer checks that the Ariadne working tree is clean and verifies its exp
 To inspect the proposed changes against the Ariadne Git HEAD in a separate directory
 
 ```powershell
-python integration\install.py D:\Downloads\Ariadne --stage .work\ariadne-preview
+python integration\install.py D:\Projects\Ariadne --stage .work\ariadne-preview
 ```
 
 The installer is pinned to the inspected Ariadne source structure. If an anchor changes, review the new implementation before adapting the installer. The installed files are copies of the bridge sources in `integration/`.
+
+For an existing original VRL integration, use `python integration\refine_dashboard.py D:\Projects\Ariadne --stage .work\ariadne-preview` to inspect the changes. Omit `--stage` to apply them to a clean checkout. The update changes the Create page, scoped CSS, bridge request limits and inspection route, and the associated UI tests. The Create page keeps the existing lifecycle handlers and GPU controls. Runtime details and configured paths expand on demand.
 
 ## Runtime
 
@@ -28,7 +30,7 @@ After a render, **Approve and register in library** creates a generated asset, a
 
 ## Rollback
 
-Stop Ariadne using its normal shutdown procedure. Inspect the integration diff and revert only the VRL changes in the Ariadne checkout. If the integration was committed separately, revert that commit. Remove the three added adapter files as part of the revert. Preserve unrelated work. Restart Ariadne normally.
+Stop Ariadne using its normal shutdown procedure. Inspect the integration diff and revert only the VRL changes in the Ariadne checkout. If the dashboard refinement was committed separately, revert that commit first. Revert the original integration commit only if removing VRL entirely. Preserve unrelated work. Restart Ariadne normally.
 
 Stop VRL before backing up or restoring its data directory. Back up the complete directory, including SQLite and managed images, alongside the local root configuration. Back up linked originals separately. Restoring a catalogue does not restore external source files. Keep the original backup until recovery has been checked.
 

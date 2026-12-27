@@ -1,0 +1,68 @@
+# IRL implementation and operation
+
+## Layout
+
+`irl/` is the Image Reference Library core and browser views. It has no dependency on VRL or a model. Ariadne installs a copy under `control-plane/irl` and dispatches through `irl_bridge.py`. The existing VRL service and standalone launcher remain unchanged. The optional import adapter copies selected bytes to VRL and records the IRL ID, hash and source location. Imported assets await VRL approval.
+
+The Create page links to both libraries. IRL has separate browse, inbox, review and job views. The VRL workspace links to discovery. Search uses local SQLite FTS5 and indexed filters, and thumbnails are generated on demand in local storage. The worker uses a process lock and durable job items. Interrupted running jobs pause on restart and require an explicit resume.
+
+## Configuration
+
+On Windows the default data directory is `D:/AriadneData/irl` when D: exists. Otherwise the default is `~/AriadneData/irl`. Set `ARIADNE_IRL_DATA` to override it. The module reads `config.json` in the data directory. `ARIADNE_IRL_CONFIG` can point to a UTF-8 JSON file with the following structure. Without configuration, the library has no archive roots.
+
+```json
+{
+  "data": "D:/AriadneData/irl",
+  "roots": {
+    "archive": "\\\\fileserver\\home\\Photos\\PhotoLibrary",
+    "inbox": "D:/Projects/Images"
+  },
+  "allow_archive_writes": false,
+  "allow_inbox_cleanup": false
+}
+```
+
+Archive writes and inbox cleanup are disabled by default. Enable them only for a reviewed destination and after testing recovery on disposable copies. Filing accepts reviewed inbox images with a valid `YYYY-MM-DD` filename prefix and copies them to year/month folders without overwrite. Cleanup is a separate opt-in job. It verifies the destination and index, retains a verified local recovery copy, then removes the inbox copy. Recovery copies are not automatically deleted. No operation reorganises existing archive files.
+
+The local vision adapter uses `qwen2.5vl:7b` by default. Set `ARIADNE_IRL_MODEL` to change it. Requests require an admitted Rust-host inference lease and release it afterward. A denial pauses the job. Manual browsing and review need no GPU. Autonomous classification requires an explicit versioned category allowlist and confidence threshold. Model confidence is uncalibrated, so assisted review is the recommended initial mode. Autonomous classification does not file images.
+
+The fast inventory reads directory facts and labels entries awaiting content verification. It does not claim dimensions or duplicate hashes for those entries. A content scan verifies image headers and hashes file bytes. Import, classification and filing also verify content on demand. The scan uses four concurrent read workers by default. Set `ARIADNE_IRL_SCAN_WORKERS` to a value from 1 to 8 to adjust network load. Stop or pause the job if the share is needed for other work. Content scans yield to foreground jobs at batch boundaries.
+
+## Administration
+
+```powershell
+python -B scripts/irl_admin.py stats --data D:/AriadneData/irl
+python -B scripts/irl_admin.py inventory --data D:/AriadneData/irl --root archive
+python -B scripts/irl_admin.py scan --data D:/AriadneData/irl --root archive
+python -B scripts/irl_admin.py resume --data D:/AriadneData/irl --job <job-id>
+python -B scripts/irl_admin.py backup --data D:/AriadneData/irl --output D:/AriadneData/irl-backup.sqlite3
+```
+
+Use the same roots and data directory for CLI and Ariadne. The backup command uses SQLite's backup API and checks integrity. Preserve the configuration and retained recovery copies alongside backups. Restore into a separate directory, verify integrity and root mappings, stop writers, then point Ariadne to the restored copy. Never restore over a running database. Keep a backup on another disk.
+
+For a new installation, `scripts/irl_configure.py` creates a local configuration from `--data`, `--archive` and `--inbox` arguments. It refuses to overwrite an existing configuration. Machine-specific paths belong in that local file.
+
+## Isolated verification
+
+```powershell
+python -B -m unittest discover -s tests -v
+python -B scripts/verify_irl_ariadne.py D:/Projects/Ariadne
+python -B scripts/verify_ariadne.py D:/Projects/Ariadne
+python -B scripts/preview_irl.py D:/Projects/Ariadne
+```
+
+The preview uses disposable synthetic images and simulated classification. It binds to `127.0.0.1:18803` and blocks production actions. The HTTP integration test exercises the installed Ariadne handler with temporary IRL and VRL databases. A separate `verify_irl_archive_sample.py` test reads three actual archive images into a disposable catalogue and checks their hashes afterward.
+
+The December 2026 implementation checkpoint passed 23 automated tests, isolated Ariadne and standalone VRL HTTP tests, and three read-only real-image checks. The live directory inventory completed with 25,963 entries and no reported errors. Content hashing is a separate resumable job. The local review snapshot passed SQLite integrity verification. Real Rust-host inference remains unverified because the host pipe did not respond. The internal browser also timed out during visual verification.
+
+For a retained inbox copy, restore from `retained-inbox/<operation-id>.original` to the recorded original path only after checking its hash and confirming the destination is absent. The event and operation tables record the operation and destination. Preserve the archive copy.
+
+## Installation and rollback
+
+The local Ariadne checkout has the integration installed. For another clean checkout at the same compatible baseline, run `python -B integration/install_irl.py D:/Projects/Ariadne --stage .work/irl-stage` to inspect the generated files. Omit `--stage` to install. Use `integration/sync_irl.py` only to update the installed IRL package and bridge after reviewing the diff. Restart Ariadne through its normal maintenance procedure to load source changes. No Rust host restart is performed by these scripts.
+
+Rollback by stopping the control plane, preserving the IRL data and reverting the local integration commit. The existing VRL database and references are not migrated. Restore the previous source revision and restart normally. The archive remains in place.
+
+## API
+
+The Ariadne-authenticated interface uses `/irl/api/v1/`. GET endpoints include `info`, `assets` with `q`, `root`, `status`, `category`, `offset` and `limit`, `assets/<id>`, `assets/<id>/thumbnail`, `assets/<id>/content`, `jobs` and `jobs/<id>`. POST endpoints include `assets/<id>/review`, `assets/<id>/undo-review`, `assets/<id>/import`, `jobs` and `jobs/<id>/{pause,resume,cancel,retry}`. Writes require a trusted origin and JSON. Job kinds are `inventory`, `scan`, `classify`, `file` and `cleanup`. Filing and cleanup require the corresponding configuration flags. Search returns `items` and `total`.

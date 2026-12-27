@@ -10,7 +10,7 @@ import re
 import sys
 from urllib.parse import parse_qs, urlsplit
 
-from .library import CATEGORIES, KINDS, MAX_BYTES, Conflict, Library, encode
+from .library import CATEGORIES, KINDS, ORIGINS, PURPOSES, MAX_BYTES, Conflict, Library, encode
 
 WEB = Path(__file__).with_name("web")
 ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -54,7 +54,7 @@ def handler_for(library):
                     if self.headers.get_content_type() != "application/json":
                         raise ValueError("Expected application/json.")
                     length = int(self.headers.get("Content-Length", "0"))
-                    if not 0 < length <= MAX_BYTES * 4 // 3 + 65536:
+                    if not 0 < length <= 36 * 1024 * 1024:
                         raise ValueError("Invalid request size.")
                     body = json.loads(self.rfile.read(length))
                     if not isinstance(body, dict):
@@ -72,6 +72,7 @@ def handler_for(library):
                 if method == "GET" and path == "/api/v1/info":
                     result = {"service": "visual-reference-library", "api_version": 1, "process_id": os.getpid(),
                               "categories": CATEGORIES, "kinds": KINDS,
+                              "origins": ORIGINS, "purposes": PURPOSES,
                               "roots": list(library.roots), "max_bytes": MAX_BYTES}
                 elif method == "GET" and path == "/api/v1/assets":
                     get = lambda key, default="": query.get(key, [default])[0]
@@ -80,15 +81,18 @@ def handler_for(library):
                         raise ValueError("Invalid approval filter.")
                     result = library.assets(get("q"), get("kind"), None if not approval else approval == "true",
                                             get("category"), max(0, int(get("offset", "0"))),
-                                            min(100, max(1, int(get("limit", "60")))))
-                elif method == "POST" and path == "/api/v1/assets":
+                                            min(100, max(1, int(get("limit", "60")))), get("origin"), get("purpose"))
+                elif method == "POST" and path in ("/api/v1/assets", "/api/v1/inspect"):
                     data = None
                     if "data" in body:
                         try:
                             data = base64.b64decode(body["data"], validate=True)
                         except (binascii.Error, TypeError) as exc:
                             raise ValueError("Invalid base64 image.") from exc
-                    self.reply(201, library.register(body, data))
+                    if path.endswith("/inspect"):
+                        self.reply(200, library.inspect(body, data))
+                    else:
+                        self.reply(201, library.register(body, data))
                     return
                 elif (m := re.fullmatch(rf"/api/v1/assets/({ID})(?:/(content|thumbnail|history))?", path)):
                     ident, part = m.groups()

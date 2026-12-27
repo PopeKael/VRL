@@ -1,31 +1,40 @@
-# Phase 1 status
+# IRL and VRL implementation status
 
-## Implemented
+The approved IRL is implemented in `irl/` and installed in the local Ariadne checkout. The Create dashboard links both libraries. Separate views cover archive browsing, inbox, review, jobs and VRL discovery. The existing VRL standalone path remains supported.
 
-- Standalone loopback browser application, SQLite catalogue and API v1.
-- Read-only source links, managed uploads, hash deduplication, provenance, gallery filters, previews and metadata editing.
-- Reference identities, categories, ordered versions, approval and master selection.
-- Ariadne Create card, workspace, shared studio picker, image conditioning and approved image registration.
-- Installation, API, recovery and integration documentation.
+The live read-only directory inventory completed with 25,963 entries and zero reported errors. Content hashing continues as a checkpointed background job in `D:/AriadneData/irl`. Directory-only entries are marked unverified until their contents are inspected. Archive writes and inbox cleanup are disabled by default. No archive migration or production-reference changes were made.
 
-## Verification
+See [IRL operations](docs/IRL-OPERATIONS.md) for configuration, API, backup, rollback and test commands. The isolated Ariadne handler tests use a simulated classifier. Real Rust-host GPU inference and browser visual acceptance remain to be verified after normal Ariadne activation.
 
-The Windows standalone launcher and stop script passed a start/stop check on an isolated port. The standalone service was then started on port 18791 with the Rust host stopped and its API responded successfully. Double-click `start-vrl.cmd` and `stop-vrl.cmd` to manage it independently.
+## Previous VRL checkpoint
 
-The unavailable-library screenshot was traced to an absent standalone service. VRL is now running on loopback port 18791. The standalone page and the running Ariadne proxy returned HTTP 200, and the built-in browser displayed the gallery and registration controls. A hidden-interpreter logging failure encountered during launch was corrected.
+## Interface refinement
 
-The bridge now supports on-demand startup and a readable recovery page. Six automated tests passed, including launching and stopping an owned service. The new bridge code requires the next Ariadne core restart to activate. The currently running proxy works with the independently started service.
+- Standalone registration supports managed copies and linked files. Inspection is read-only and exposes image facts, editable suggestions, metadata sources and duplicate detection.
+- The review box supports landscape and portrait images. Extracted metadata remains separate from edited provenance.
+- Origin, purpose, reference category and approval are independent. Schema version 2 migrates version 1 catalogue records without modifying source images.
+- Ariadne Create has a full-width library entry above four compact studio cards. Existing runtime controls remain in place, with details and media paths expandable.
+- The Ariadne changes are committed locally as `bb4fdc9` on the existing `main` branch. No Ariadne push was made.
 
-On 2026-12-27, five automated tests passed. They cover registration, duplicate detection, path confinement, source changes, reference versions, approvals, history, HTTP access and a simulated ComfyUI upload. Python compilation and JavaScript syntax checks passed for the staged Ariadne changes.
+## Verification on 2026-12-27
 
-The built-in browser displayed the standalone gallery and asset detail controls. A separate temporary-catalogue check linked an existing local photograph, approved it, retrieved it through the Ariadne adapter, produced a CPU-simulated candidate and registered it as a reusable version. The original SHA-256 remained unchanged. No photo archive files were modified.
+| Check | Result |
+| --- | --- |
+| VRL automated suite | 10 tests passed, including isolated launch, duplicate detection, source protection, EXIF, IPTC, XMP, generation metadata and migration |
+| Real local photograph | Passed inspection, linked registration, approval, adapter retrieval and CPU-simulated candidate registration in a temporary catalogue. Original SHA-256 unchanged |
+| Ariadne HTTP handler | Passed isolated Create, workspace, inspection, registration and approved-image adapter checks using the actual control-plane handler |
+| Ariadne UI tests | Node Create test and 3 workspace-shell tests passed |
+| Syntax | Python compilation and JavaScript syntax checks passed |
+| Desktop layout | Browser measured 1920 × 1080 and document height 1080 with all five capabilities visible |
+| Standalone browser | Inspection, editable prefill and bounded landscape and portrait previews verified using isolated synthetic fixtures |
 
-## Outstanding
+Screenshots use an isolated preview. The dashboard uses simulated runtime status and the registration screenshot uses a synthetic landscape. [Create](docs/screenshots/dashboard.jpg) · [Registration](docs/screenshots/registration.jpg)
 
-- Live Ariadne restart, visual verification of the integrated workspace and a real GPU image-to-image render remain unverified. No generation engine was started for testing.
-- The earlier Photo Archive Manager design was inspected through the Knowledge Vault. A runnable source checkout was not located, so no application code was reused.
-- The catalogue supports still images only. Video generation can consume references, but video files cannot be registered.
-- Search scans metadata in memory. Thumbnail generation is on demand. Large-library performance remains unmeasured.
-- The local API has no user authentication and must remain on a trusted loopback interface.
-- The standalone public repository was created at [PopeKael/VRL](https://github.com/PopeKael/VRL). GitHub CLI authentication works in the authorised host context.
-- The Ariadne integration is committed locally as `26cf167`. Automatic approval review blocked a direct push to its shared main branch. The owner chose to keep that checkout's integration local.
+## Activation and limitations
+
+- The existing live standalone service is still running the previous code. Automatic approval review rejected the proposed live service restart and production catalogue migration because human review was requested. The updated UI displays a restart notice if it detects that older service. After review, obtain approval, back up the catalogue and restart VRL using the documented launcher.
+- The Ariadne Rust host remains stopped. Restart it through the normal procedure after review to activate the local integration. A real GPU render and live Rust-host acceptance remain unverified.
+- No test assets were added to the production catalogue. Preview fixtures and catalogue are under the ignored `.work` directory.
+- The standalone browser preview on port 18798 uses the isolated catalogue for testing. It is separate from the production service on port 18791.
+- Metadata support is bounded and depends on what Pillow exposes. Arbitrary vendor sidecars are retained only when recognised as JSON, XMP or TXT. Search scans metadata in memory.
+- VRL is a trusted-loopback, single-user service. Video files and automated classification remain outside Phase 1.

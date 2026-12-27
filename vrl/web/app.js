@@ -11,11 +11,11 @@ const api = async (path, method = "GET", body) => {
 };
 const tags = s => s.split(",").map(t => t.trim()).filter(Boolean);
 const options = (el, values) => values.forEach(v => el.add(new Option(v, v)));
-let current = null, refs = [], offset = 0, generation = 0;
+let current = null, refs = [], offset = 0, generation = 0, legacyService = false;
 async function gallery(reset = true) {
   const request = ++generation;
   if (reset) { offset = 0; $("gallery").replaceChildren(); }
-  const params = new URLSearchParams({q:$("search").value, kind:$("kind").value,
+  const params = new URLSearchParams({q:$("search").value, [legacyService ? "kind" : "origin"]:$("kind").value, purpose:$("purpose").value,
     category:$("category").value, approved:$("approval").value, offset, limit:60});
   try {
     const data = await api("assets?" + params);
@@ -29,7 +29,7 @@ async function gallery(reset = true) {
       const body = document.createElement("div");
       const title = document.createElement("strong"); title.textContent = item.title;
       const info = document.createElement("span");
-      info.textContent = item.kind + " · " + (item.approved ? "Approved" : "Pending");
+      info.textContent = (item.origin || item.kind) + " · " + (item.purpose || "unspecified") + " · " + (item.approved ? "Approved" : "Pending");
       const group = document.createElement("span");
       group.textContent = item.references.map(r => r.name + " · " + r.category).join(", ") || "No reference identity";
       body.append(title, info, group); tile.append(image, body);
@@ -50,10 +50,15 @@ async function detail(id) {
       " · " + current.id + " · " + JSON.stringify(current.provenance);
     $("edit-title").value = current.title; $("edit-description").value = current.description;
     $("edit-tags").value = current.tags.join(", "); $("edit-approved").checked = current.approved;
+    $("edit-origin").value = current.origin || "other"; $("edit-purpose").value = current.purpose || "unspecified";
+    $("edit-provenance").value = JSON.stringify(current.provenance, null, 2);
+    $("detail-metadata").textContent = JSON.stringify(current.source_metadata || {}, null, 2);
     $("existing").replaceChildren(new Option("Create a new reference", ""));
     refs.forEach(r => $("existing").add(new Option(r.name + " · " + r.category, r.id)));
     $("ref-name").value = current.title; $("master").checked = false;
-    $("detail-status").textContent = ""; $("history-output").hidden = true;
+    $("detail-status").textContent = legacyService ? "Restart VRL to edit with the updated schema." : "";
+    $("save-asset").disabled = legacyService; $("link-ref").disabled = legacyService;
+    $("history-output").hidden = true;
     $("new-ref").hidden = false;
     $("detail").showModal();
   } catch (e) { $("status").textContent = e.message; }
@@ -62,7 +67,8 @@ $("detail-form").onsubmit = async e => {
   e.preventDefault();
   try {
     current = await api("assets/" + current.id, "PATCH", {title:$("edit-title").value,
-      description:$("edit-description").value, tags:tags($("edit-tags").value), approved:$("edit-approved").checked});
+      description:$("edit-description").value, tags:tags($("edit-tags").value), approved:$("edit-approved").checked,
+      origin:$("edit-origin").value, purpose:$("edit-purpose").value, provenance:JSON.parse($("edit-provenance").value)});
     $("detail-status").textContent = "Asset saved.";
     await gallery();
   } catch (err) { $("detail-status").textContent = err.message; }
@@ -88,39 +94,90 @@ $("history").onclick = async () => {
 function sourceMode() {
   const link = $("source-mode").value === "link";
   $("link-fields").hidden = !link; $("upload-field").hidden = link;
+  $("sidecar-field").hidden = link;
   $("file").required = !link; $("path").required = link;
 }
-$("source-mode").onchange = sourceMode;
-$("file").onchange = () => { if (!$("title").value && $("file").files[0]) $("title").value = $("file").files[0].name.replace(/\.[^.]+$/, ""); };
-$("add").onclick = () => { $("register-form").reset(); sourceMode(); $("register-error").textContent = ""; $("register").showModal(); };
+let inspected = null, duplicate = null;
+function resetInspection() {
+  inspected = null; duplicate = null;
+  $("review").hidden = true; $("inspection-visual").hidden = true;
+  $("register-submit").hidden = true; $("open-duplicate").hidden = true;
+  $("register-error").textContent = "";
+}
+$("source-mode").onchange = () => { sourceMode(); resetInspection(); };
+["file","sidecars","root","path"].forEach(id => $(id).addEventListener("change", resetInspection));
+$("path").addEventListener("input", resetInspection);
+$("add").onclick = () => { $("register-form").reset(); sourceMode(); resetInspection(); $("register").showModal(); };
+const fileData = file => new Promise((resolve, reject) => {
+  const reader = new FileReader(); reader.onload = () => resolve(reader.result.split(",")[1]);
+  reader.onerror = reject; reader.readAsDataURL(file);
+});
+async function selectedSource() {
+  if ($("source-mode").value === "link") {
+    if (!$("root").value || !$("path").value.trim()) throw new Error("Choose a root and relative path.");
+    return {root:$("root").value, path:$("path").value};
+  }
+  const file = $("file").files[0], sides = [...$("sidecars").files];
+  if (!file || file.size > 24*1024*1024) throw new Error("Select an image under 24 MiB.");
+  if (sides.length > 4 || sides.some(f => f.size > 256*1024)) throw new Error("Use up to four sidecars under 256 KiB each.");
+  return {filename:file.name, data:await fileData(file),
+    sidecars:await Promise.all(sides.map(async f => ({name:f.name, data:await fileData(f)})))};
+}
+$("inspect").onclick = async () => {
+  resetInspection(); $("inspect").disabled = true;
+  try {
+    const source = await selectedSource();
+    const result = await api("inspect", "POST", source);
+    inspected = {...source, expected_sha256:result.facts.sha256}; duplicate = result.duplicate_id;
+    $("inspect-preview").src = "data:image/jpeg;base64," + result.thumbnail;
+    document.querySelector(".inspection-preview").dataset.orientation =
+      (result.facts.display_height || result.facts.height) > (result.facts.display_width || result.facts.width) ? "portrait" : "landscape";
+    $("inspect-info").textContent = result.facts.filename + " · " + result.facts.width + " × " +
+      result.facts.height + " · " + result.facts.format + (duplicate ? " · Already registered" : "");
+    $("title").value = result.suggestions.title.slice(0,200);
+    $("reg-description").value = result.suggestions.description;
+    $("reg-tags").value = result.suggestions.tags.join(", ");
+    $("reg-origin").value = result.suggestions.origin; $("reg-purpose").value = result.suggestions.purpose;
+    $("provenance").value = JSON.stringify(result.suggestions.provenance, null, 2);
+    ["title","description","tags","origin","provenance"].forEach(k => $(k + "-source").textContent = result.sources[k]);
+    $("inspect-metadata").textContent = JSON.stringify(result.facts, null, 2);
+    $("review").hidden = false; $("inspection-visual").hidden = false; $("register-submit").hidden = Boolean(duplicate);
+    $("open-duplicate").hidden = !duplicate;
+    if (duplicate) $("register-error").textContent = "Identical image already registered.";
+  } catch (err) { $("register-error").textContent = err.message; }
+  finally { $("inspect").disabled = false; }
+};
+$("open-duplicate").onclick = async () => { const id = duplicate; $("register").close(); if (id) await detail(id); };
 $("register-form").onsubmit = async e => {
   e.preventDefault();
   try {
-    const body = {title:$("title").value, kind:$("reg-kind").value, tags:tags($("reg-tags").value),
-      provenance:{notes:$("provenance").value}};
-    if ($("source-mode").value === "link") { body.root = $("root").value; body.path = $("path").value; }
-    else {
-      const file = $("file").files[0];
-      if (!file || file.size > 24*1024*1024) throw new Error("Select an image under 24 MiB.");
-      body.data = await new Promise((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = reject; reader.readAsDataURL(file);
-      });
-      body.provenance.filename = file.name;
-    }
+    if (!inspected || duplicate) throw new Error("Inspect the source first.");
+    const body = {...inspected, title:$("title").value, description:$("reg-description").value,
+      origin:$("reg-origin").value, purpose:$("reg-purpose").value, tags:tags($("reg-tags").value),
+      approved:$("reg-approved").checked, provenance:JSON.parse($("provenance").value || "{}")};
+    $("register-submit").disabled = true;
     const item = await api("assets", "POST", body);
     $("register").close(); await gallery(); await detail(item.id);
   } catch (err) { $("register-error").textContent = err.message; }
+  finally { $("register-submit").disabled = false; }
 };
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $(b.dataset.close).close());
 let debounce;
 $("search").oninput = () => { clearTimeout(debounce); debounce = setTimeout(() => gallery(), 180); };
-["kind","category","approval"].forEach(id => $(id).onchange = () => gallery());
+["kind","purpose","category","approval"].forEach(id => $(id).onchange = () => gallery());
 $("more").onclick = () => gallery(false);
 (async () => {
   try {
     const info = await api("info");
-    options($("kind"), info.kinds); options($("reg-kind"), info.kinds);
+    legacyService = !Array.isArray(info.origins);
+    if (legacyService) {
+      $("service-notice").textContent = "The running VRL service needs a restart to enable inspection and the updated metadata fields. Existing assets remain available.";
+      $("service-notice").hidden = false; $("add").disabled = true;
+      options($("kind"), info.kinds || []); await gallery(); return;
+    }
+    options($("kind"), info.origins); options($("purpose"), info.purposes);
+    ["reg-origin","edit-origin"].forEach(id => options($(id), info.origins));
+    ["reg-purpose","edit-purpose"].forEach(id => options($(id), info.purposes));
     options($("category"), info.categories); options($("ref-category"), info.categories);
     options($("root"), info.roots);
     if (!info.roots.length) $("source-mode").options[1].disabled = true;

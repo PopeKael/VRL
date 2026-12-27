@@ -6,9 +6,14 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
+if __package__:
+    from .refine_dashboard import refine_tests
+else:
+    from refine_dashboard import refine_tests
 
 HERE = Path(__file__).resolve().parent
-FILES = ("server.py", "create.html", "image.html", "video.html", "image.js", "video.js", "page-shell.js")
+FILES = ("server.py", "create.html", "workspace.css", "image.html", "video.html", "image.js", "video.js", "page-shell.js",
+         "test_create_ui.cjs", "test_workspace_shell.py")
 ADDED = ("vrl_bridge.py", "vrl-picker.js", "vrl-workspace.html")
 
 
@@ -39,7 +44,7 @@ def changes(original):
             if self.command != "GET":
                 content_type = self.headers.get_content_type()
                 length = int(self.headers.get("Content-Length", "0"))
-                if content_type != "application/json" or not 0 < length <= 34 * 1024 * 1024:
+                if content_type != "application/json" or not 0 < length <= 36 * 1024 * 1024:
                     raise ValueError("Invalid VRL request body.")
                 data = self.rfile.read(length)
             status, mime, payload = vrl_bridge.request(target, self.command, data, content_type)
@@ -154,6 +159,9 @@ def changes(original):
         f["page-shell.js"] = replace(f["page-shell.js"], old, new)
     f["page-shell.js"] = replace(f["page-shell.js"], '    "/create": {name: "create", scripts: ["/create.js"]},',
         '    "/visual-reference-library": {name: "vrl", scripts: []},\n    "/create": {name: "create", scripts: ["/create.js"]},')
+    f["create.html"] = (HERE / "create-dashboard.html").read_text(encoding="utf-8")
+    f["workspace.css"] += "\n" + (HERE / "create-dashboard.css").read_text(encoding="utf-8")
+    refine_tests(f)
     return f
 
 
