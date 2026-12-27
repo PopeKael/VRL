@@ -20,6 +20,8 @@ The bridge also starts VRL on demand if no compatible service is listening. It l
 
 A service started independently is reused and remains independent of Ariadne shutdown. A service launched by the bridge is stopped when the core exits normally. The interpreter must have Pillow installed. Restart the Ariadne core to activate bridge changes. The recovery page offers a retry if startup fails.
 
+For an independent Windows session, run `start-vrl.cmd` before opening Ariadne. The Rust host can then be stopped while VRL continues running. Use `stop-vrl.cmd` to stop the independently launched service. The launcher records its process identity in the data directory and will not stop an Ariadne-owned process.
+
 Image Studio sends the selected approved asset ID with the generation request. The backend rechecks approval, retrieves the bytes and uploads them to the existing ComfyUI process. Its image-to-image workflow scales and centre-crops the reference to the chosen dimensions and uses a denoise value of 0.65. The provenance sidecar records the reference ID and workflow. Unselected requests retain the existing text-to-image workflow.
 
 After a render, **Approve and register in library** creates a generated asset, approves it and creates a reference identity with that asset as master. The dialog asks for a name and category. Video Studio uses the same picker to populate its source file. Video output registration is outside this image-only catalogue.

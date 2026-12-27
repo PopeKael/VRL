@@ -4,6 +4,7 @@ import base64
 import binascii
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -69,7 +70,8 @@ def handler_for(library):
                     self.reply(200, (WEB / file).read_bytes(), mime)
                     return
                 if method == "GET" and path == "/api/v1/info":
-                    result = {"service": "visual-reference-library", "api_version": 1, "categories": CATEGORIES, "kinds": KINDS,
+                    result = {"service": "visual-reference-library", "api_version": 1, "process_id": os.getpid(),
+                              "categories": CATEGORIES, "kinds": KINDS,
                               "roots": list(library.roots), "max_bytes": MAX_BYTES}
                 elif method == "GET" and path == "/api/v1/assets":
                     get = lambda key, default="": query.get(key, [default])[0]

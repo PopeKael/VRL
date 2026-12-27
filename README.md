@@ -14,6 +14,19 @@ py -3 -m venv .venv
 
 Open `http://127.0.0.1:18791/`. Omit `--config` to use uploads only. Create the local configuration file from [the example](config.example.json), replacing its roots with existing directories. The service binds to loopback. Choose another port with `--port` if needed.
 
+## Standalone Windows launcher
+
+After installing the Python dependencies above, double-click `start-vrl.cmd` or run
+
+```powershell
+.\scripts\start-vrl.ps1
+.\scripts\stop-vrl.ps1
+```
+
+The start script launches VRL in the background and reports its address. It uses `config.local.json` when present. The service continues running independently of Ariadne until stopped or Windows shuts down. Open the address in your preferred browser. The stop script stops only the process recorded by the standalone launcher.
+
+Use `-Data`, `-Config`, `-Python` or `-Port` with the start script to override defaults. Supply the same `-Data` and `-Port` to the stop script when using overrides. Logs and the launcher record are stored in the data directory. If Ariadne already started a service, the launcher reports it as running and leaves ownership with Ariadne.
+
 ## Use the library
 
 1. Register an asset. Link an existing file using a configured root and relative path, or upload a managed copy.

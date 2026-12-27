@@ -10,6 +10,8 @@
 
 ## Verification
 
+The Windows standalone launcher and stop script passed a start/stop check on an isolated port. The standalone service was then started on port 18791 with the Rust host stopped and its API responded successfully. Double-click `start-vrl.cmd` and `stop-vrl.cmd` to manage it independently.
+
 The unavailable-library screenshot was traced to an absent standalone service. VRL is now running on loopback port 18791. The standalone page and the running Ariadne proxy returned HTTP 200, and the built-in browser displayed the gallery and registration controls. A hidden-interpreter logging failure encountered during launch was corrected.
 
 The bridge now supports on-demand startup and a readable recovery page. Six automated tests passed, including launching and stopping an owned service. The new bridge code requires the next Ariadne core restart to activate. The currently running proxy works with the independently started service.
