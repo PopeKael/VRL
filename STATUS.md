@@ -21,4 +21,5 @@ The built-in browser displayed the standalone gallery and asset detail controls.
 - The catalogue supports still images only. Video generation can consume references, but video files cannot be registered.
 - Search scans metadata in memory. Thumbnail generation is on demand. Large-library performance remains unmeasured.
 - The local API has no user authentication and must remain on a trusted loopback interface.
-- GitHub CLI authentication reported an invalid token. Repository publication and remote synchronization require working GitHub access.
+- The standalone public repository was created at [PopeKael/VRL](https://github.com/PopeKael/VRL). GitHub CLI authentication works in the authorised host context.
+- The Ariadne integration is committed locally as `26cf167`. Automatic approval review blocked a direct push to its shared main branch. Publication for review awaits explicit approval.
