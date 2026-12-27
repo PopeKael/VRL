@@ -1,0 +1,51 @@
+import io
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+from integration import vrl_bridge as bridge
+from vrl.library import Library
+from vrl.server import handler_for
+
+
+class BridgeTests(unittest.TestCase):
+    def test_proxy_and_comfy_upload(self):
+        with tempfile.TemporaryDirectory() as temp:
+            library = Library(Path(temp))
+            image = io.BytesIO()
+            Image.new("RGB", (16, 16), "green").save(image, "PNG")
+            asset = library.register({"title":"Test", "kind":"photograph"}, image.getvalue())
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(library))
+            received = []
+            class Comfy(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    received.append((self.path, self.headers["Content-Type"],
+                                     self.rfile.read(int(self.headers["Content-Length"]))))
+                    result = json.dumps({"name":"uploaded.png", "subfolder":""}).encode()
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(result)
+            engine = ThreadingHTTPServer(("127.0.0.1", 0), Comfy)
+            for srv in (server, engine):
+                threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                with patch.object(bridge, "BASE", f"http://127.0.0.1:{server.server_port}"):
+                    self.assertEqual(bridge.proxy_path("/vrl/api/v1/assets?q=hero"), "/api/v1/assets?q=hero")
+                    with self.assertRaises(ValueError):
+                        bridge.proxy_path("/vrl/../../secret")
+                    with self.assertRaises(ValueError):
+                        bridge.approved_image(asset["id"])
+                    library.update_asset(asset["id"], {"approved":True})
+                    name = bridge.upload_comfy(asset["id"], f"http://127.0.0.1:{engine.server_port}")
+                    self.assertEqual(name, "uploaded.png")
+                    self.assertEqual(received[0][0], "/upload/image")
+                    self.assertIn(image.getvalue(), received[0][2])
+            finally:
+                for srv in (server, engine):
+                    srv.shutdown()
+                    srv.server_close()

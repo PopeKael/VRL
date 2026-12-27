@@ -1,0 +1,158 @@
+"""Loopback HTTP API and standalone browser interface."""
+import argparse
+import base64
+import binascii
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+from urllib.parse import parse_qs, urlsplit
+
+from .library import CATEGORIES, KINDS, MAX_BYTES, Conflict, Library, encode
+
+WEB = Path(__file__).with_name("web")
+ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+
+
+def handler_for(library):
+    class Handler(BaseHTTPRequestHandler):
+        def reply(self, status, data, content_type="application/json; charset=utf-8"):
+            if not isinstance(data, bytes):
+                data = encode(data).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def valid_host(self):
+            host = self.headers.get("Host", "").lower()
+            return bool(re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:\d+)?", host))
+
+        def run_request(self, method):
+            try:
+                if not self.valid_host():
+                    self.reply(403, {"error": "Loopback host required."})
+                    return
+                if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                    self.reply(403, {"error": "Cross-site requests are disabled."})
+                    return
+                if method != "GET":
+                    origin = self.headers.get("Origin")
+                    if origin and urlsplit(origin).netloc.lower() != self.headers.get("Host", "").lower():
+                        self.reply(403, {"error": "Cross-origin writes are disabled."})
+                        return
+                    if self.headers.get_content_type() != "application/json":
+                        raise ValueError("Expected application/json.")
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < length <= MAX_BYTES * 4 // 3 + 65536:
+                        raise ValueError("Invalid request size.")
+                    body = json.loads(self.rfile.read(length))
+                    if not isinstance(body, dict):
+                        raise ValueError("Expected a JSON object.")
+                else:
+                    body = {}
+                parsed = urlsplit(self.path)
+                path, query = parsed.path, parse_qs(parsed.query)
+                if method == "GET" and path in ("/", "/app.js", "/style.css"):
+                    file = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}[path]
+                    mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
+                            "style.css": "text/css; charset=utf-8"}[file]
+                    self.reply(200, (WEB / file).read_bytes(), mime)
+                    return
+                if method == "GET" and path == "/api/v1/info":
+                    result = {"api_version": 1, "categories": CATEGORIES, "kinds": KINDS,
+                              "roots": list(library.roots), "max_bytes": MAX_BYTES}
+                elif method == "GET" and path == "/api/v1/assets":
+                    get = lambda key, default="": query.get(key, [default])[0]
+                    approval = get("approved")
+                    if approval not in ("", "true", "false"):
+                        raise ValueError("Invalid approval filter.")
+                    result = library.assets(get("q"), get("kind"), None if not approval else approval == "true",
+                                            get("category"), max(0, int(get("offset", "0"))),
+                                            min(100, max(1, int(get("limit", "60")))))
+                elif method == "POST" and path == "/api/v1/assets":
+                    data = None
+                    if "data" in body:
+                        try:
+                            data = base64.b64decode(body["data"], validate=True)
+                        except (binascii.Error, TypeError) as exc:
+                            raise ValueError("Invalid base64 image.") from exc
+                    self.reply(201, library.register(body, data))
+                    return
+                elif (m := re.fullmatch(rf"/api/v1/assets/({ID})(?:/(content|thumbnail|history))?", path)):
+                    ident, part = m.groups()
+                    if method == "GET" and part == "content":
+                        item, data = library.content(ident)
+                        self.reply(200, data, item["mime"])
+                        return
+                    if method == "GET" and part == "thumbnail":
+                        self.reply(200, library.thumbnail(ident), "image/jpeg")
+                        return
+                    if method == "GET" and part == "history":
+                        result = library.history(ident)
+                    elif method == "GET" and not part:
+                        result = library.asset(ident)
+                    elif method == "PATCH" and not part:
+                        result = library.update_asset(ident, body)
+                    else:
+                        raise KeyError("Route not found.")
+                elif method == "GET" and path == "/api/v1/references":
+                    result = library.references()
+                elif method == "POST" and path == "/api/v1/references":
+                    self.reply(201, library.save_reference(body))
+                    return
+                elif (m := re.fullmatch(rf"/api/v1/references/({ID})(/history)?", path)):
+                    ident, history = m.groups()
+                    if method == "GET" and history:
+                        result = library.history(ident)
+                    elif method == "PATCH" and not history:
+                        result = library.save_reference(body, ident)
+                    else:
+                        raise KeyError("Route not found.")
+                else:
+                    raise KeyError("Route not found.")
+                self.reply(200, result)
+            except Conflict as exc:
+                self.reply(409, {"error": str(exc), "asset_id": exc.asset_id})
+            except KeyError as exc:
+                self.reply(404, {"error": str(exc).strip("'")})
+            except (ValueError, TypeError, OverflowError) as exc:
+                self.reply(400, {"error": str(exc)})
+            except OSError:
+                self.reply(503, {"error": "Source or catalogue storage is unavailable."})
+
+        def do_GET(self):
+            self.run_request("GET")
+
+        def do_POST(self):
+            self.run_request("POST")
+
+        def do_PATCH(self):
+            self.run_request("PATCH")
+
+    return Handler
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Visual Reference Library")
+    parser.add_argument("--data", type=Path, default=Path.home() / ".vrl")
+    parser.add_argument("--config", type=Path, help="JSON file containing named source roots")
+    parser.add_argument("--port", type=int, default=18791)
+    args = parser.parse_args()
+    roots = json.loads(args.config.read_text(encoding="utf-8"))["roots"] if args.config else {}
+    library = Library(args.data, roots)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(library))
+    print(f"VRL listening on http://127.0.0.1:{server.server_port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

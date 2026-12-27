@@ -1,0 +1,289 @@
+"""Catalogue operations. Source files are opened read-only."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+import io
+import json
+from pathlib import Path
+import sqlite3
+import uuid
+
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+CATEGORIES = ("characters", "environments", "objects", "costumes", "poses", "visual styles")
+KINDS = ("photograph", "generated", "production")
+MAX_BYTES = 24 * 1024 * 1024
+FORMATS = {"PNG": ("image/png", ".png"), "JPEG": ("image/jpeg", ".jpg"), "WEBP": ("image/webp", ".webp")}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def uid():
+    return str(uuid.uuid4())
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+class Conflict(ValueError):
+    def __init__(self, message, asset_id=None):
+        super().__init__(message)
+        self.asset_id = asset_id
+
+
+def inspect_image(data):
+    if not data or len(data) > MAX_BYTES:
+        raise ValueError("Image must be between 1 byte and 24 MiB.")
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format not in FORMATS or image.width * image.height > 40_000_000:
+                raise ValueError("Use PNG, JPEG or WebP up to 40 megapixels.")
+            fmt, size = image.format, image.size
+            image.verify()
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()
+    except (OSError, UnidentifiedImageError, Image.DecompressionBombError) as exc:
+        raise ValueError("Invalid image.") from exc
+    return FORMATS[fmt], size
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS assets(
+ id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+ title TEXT NOT NULL, description TEXT NOT NULL, tags TEXT NOT NULL,
+ provenance TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0,
+ root TEXT, relative_path TEXT NOT NULL, mime TEXT NOT NULL,
+ width INTEGER NOT NULL, height INTEGER NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS refs(
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+ description TEXT NOT NULL, tags TEXT NOT NULL, master_id TEXT REFERENCES assets(id),
+ created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS versions(
+ ref_id TEXT NOT NULL REFERENCES refs(id), asset_id TEXT NOT NULL REFERENCES assets(id),
+ ordinal INTEGER NOT NULL, created_at TEXT NOT NULL,
+ PRIMARY KEY(ref_id, asset_id), UNIQUE(ref_id, ordinal)
+);
+CREATE TABLE IF NOT EXISTS events(
+ seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, entity_id TEXT NOT NULL,
+ action TEXT NOT NULL, snapshot TEXT NOT NULL, created_at TEXT NOT NULL
+);
+PRAGMA user_version=1;
+"""
+
+
+class Library:
+    def __init__(self, data_dir, roots=None):
+        self.data = Path(data_dir).resolve()
+        self.data.mkdir(parents=True, exist_ok=True)
+        self.blobs = self.data / "assets"
+        self.blobs.mkdir(exist_ok=True)
+        self.roots = {str(k): Path(v).resolve() for k, v in (roots or {}).items()}
+        if any(not k or not p.is_dir() for k, p in self.roots.items()):
+            raise ValueError("Every named source root must exist.")
+        self.db = self.data / "catalogue.sqlite3"
+        with self.connect() as db:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (0, 1):
+                raise ValueError("Unsupported catalogue version.")
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.db, timeout=15)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    @staticmethod
+    def event(db, entity, ident, action, snapshot):
+        db.execute("INSERT INTO events(entity,entity_id,action,snapshot,created_at) VALUES(?,?,?,?,?)",
+                   (entity, ident, action, encode(snapshot), now()))
+
+    @staticmethod
+    def unpack(row):
+        if row is None:
+            raise KeyError("Record not found.")
+        item = dict(row)
+        for key in ("tags", "provenance", "snapshot"):
+            if key in item:
+                item[key] = json.loads(item[key])
+        if "approved" in item:
+            item["approved"] = bool(item["approved"])
+        return item
+
+    def source_path(self, root, relative):
+        base = self.blobs if root is None else self.roots.get(root)
+        if base is None:
+            raise ValueError("Unknown source root.")
+        rel = Path(relative)
+        if rel.is_absolute() or rel.drive:
+            raise ValueError("Use a path relative to the named root.")
+        path = (base / rel).resolve()
+        if not path.is_relative_to(base.resolve()) or not path.is_file():
+            raise ValueError("Source file is outside its root or unavailable.")
+        return path
+
+    def register(self, fields, data=None):
+        kind = fields.get("kind")
+        if kind not in KINDS:
+            raise ValueError("Choose photograph, generated or production.")
+        title = str(fields.get("title") or "").strip()[:200]
+        if not title:
+            raise ValueError("Title is required.")
+        tags = clean_tags(fields.get("tags", []))
+        provenance = fields.get("provenance", {})
+        if not isinstance(provenance, dict) or len(encode(provenance)) > 32000:
+            raise ValueError("Provenance must be a small JSON object.")
+        root, relative = None, ""
+        if data is None:
+            root = fields.get("root")
+            if not isinstance(root, str) or root not in self.roots:
+                raise ValueError("Choose a configured source root.")
+            path = self.source_path(root, str(fields.get("path") or ""))
+            if path.stat().st_size > MAX_BYTES:
+                raise ValueError("Image exceeds 24 MiB.")
+            data = path.read_bytes()
+            relative = path.relative_to(self.roots[root]).as_posix()
+        (mime, ext), (width, height) = inspect_image(data)
+        digest = hashlib.sha256(data).hexdigest()
+        ident = uid()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT id FROM assets WHERE sha256=?", (digest,)).fetchone()
+            if existing:
+                raise Conflict("Identical image already registered.", existing["id"])
+            if root is None:
+                relative = digest + ext
+                dest = self.blobs / relative
+                try:
+                    with dest.open("xb") as f:
+                        f.write(data)
+                except FileExistsError:
+                    if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
+                        raise Conflict("Managed file has changed.")
+            db.execute("INSERT INTO assets VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (ident, digest, kind, title, str(fields.get("description") or "")[:4000],
+                        encode(tags), encode(provenance), 0, root, relative, mime, width, height, now()))
+            item = self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (ident,)).fetchone())
+            self.event(db, "asset", ident, "registered", item)
+            return item
+
+    def asset(self, ident):
+        with self.connect() as db:
+            return self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (ident,)).fetchone())
+
+    def content(self, ident):
+        item = self.asset(ident)
+        path = self.source_path(item["root"], item["relative_path"])
+        if path.stat().st_size > MAX_BYTES:
+            raise Conflict("Source has changed.")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != item["sha256"]:
+            raise Conflict("Source has changed since registration.")
+        return item, data
+
+    def thumbnail(self, ident):
+        _, data = self.content(ident)
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im)
+            im.thumbnail((360, 260))
+            out = io.BytesIO()
+            im.convert("RGB").save(out, format="JPEG", quality=82)
+            return out.getvalue()
+
+    def assets(self, query="", kind="", approved=None, category="", offset=0, limit=60):
+        with self.connect() as db:
+            rows = [self.unpack(r) for r in db.execute("SELECT * FROM assets ORDER BY created_at DESC")]
+            links = {}
+            for r in db.execute("SELECT v.asset_id,r.id,r.name,r.category FROM versions v JOIN refs r ON r.id=v.ref_id"):
+                links.setdefault(r["asset_id"], []).append(dict(r))
+        result = []
+        for item in rows:
+            item["references"] = links.get(item["id"], [])
+            haystack = encode([item["title"], item["description"], item["tags"], item["references"]]).casefold()
+            if query.casefold() not in haystack or kind and item["kind"] != kind:
+                continue
+            if approved is not None and item["approved"] != approved:
+                continue
+            if category and not any(r["category"] == category for r in item["references"]):
+                continue
+            result.append(item)
+        return {"items": result[offset:offset+limit], "total": len(result)}
+
+    def update_asset(self, ident, fields):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            item = self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (ident,)).fetchone())
+            title = str(fields.get("title", item["title"])).strip()[:200]
+            if not title:
+                raise ValueError("Title is required.")
+            tags = clean_tags(fields.get("tags", item["tags"]))
+            approved = fields.get("approved", item["approved"])
+            if not isinstance(approved, bool):
+                raise ValueError("Approval must be a boolean.")
+            if not approved and db.execute("SELECT 1 FROM refs WHERE master_id=?", (ident,)).fetchone():
+                raise Conflict("Choose another master before removing approval.")
+            db.execute("UPDATE assets SET title=?,description=?,tags=?,approved=? WHERE id=?",
+                       (title, str(fields.get("description", item["description"]))[:4000], encode(tags), int(approved), ident))
+            item = self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (ident,)).fetchone())
+            self.event(db, "asset", ident, "updated", item)
+            return item
+
+    def references(self):
+        with self.connect() as db:
+            refs = [self.unpack(r) for r in db.execute("SELECT * FROM refs ORDER BY name")]
+            for ref in refs:
+                ref["versions"] = [dict(r) for r in db.execute(
+                    "SELECT * FROM versions WHERE ref_id=? ORDER BY ordinal", (ref["id"],))]
+            return refs
+
+    def save_reference(self, fields, ident=None):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = self.unpack(db.execute("SELECT * FROM refs WHERE id=?", (ident,)).fetchone()) if ident else {}
+            name = str(fields.get("name", old.get("name", ""))).strip()[:200]
+            category = fields.get("category", old.get("category"))
+            if not name or category not in CATEGORIES:
+                raise ValueError("Name and valid category are required.")
+            tags = clean_tags(fields.get("tags", old.get("tags", [])))
+            desc = str(fields.get("description", old.get("description", "")))[:4000]
+            master = fields.get("master_id", old.get("master_id"))
+            ident = ident or uid()
+            if old:
+                db.execute("UPDATE refs SET name=?,category=?,description=?,tags=? WHERE id=?",
+                           (name, category, desc, encode(tags), ident))
+            else:
+                db.execute("INSERT INTO refs VALUES(?,?,?,?,?,?,?)", (ident, name, category, desc, encode(tags), None, now()))
+            for aid in fields.get("asset_ids", []):
+                if not db.execute("SELECT 1 FROM assets WHERE id=?", (aid,)).fetchone():
+                    raise ValueError("Unknown asset.")
+                n = db.execute("SELECT COALESCE(MAX(ordinal),0)+1 FROM versions WHERE ref_id=?", (ident,)).fetchone()[0]
+                db.execute("INSERT OR IGNORE INTO versions VALUES(?,?,?,?)", (ident, aid, n, now()))
+            if master:
+                if not db.execute("SELECT 1 FROM versions v JOIN assets a ON a.id=v.asset_id WHERE v.ref_id=? AND a.id=? AND a.approved=1",
+                                  (ident, master)).fetchone():
+                    raise ValueError("Master must be an approved version of this reference.")
+            db.execute("UPDATE refs SET master_id=? WHERE id=?", (master, ident))
+            item = self.unpack(db.execute("SELECT * FROM refs WHERE id=?", (ident,)).fetchone())
+            item["versions"] = [dict(r) for r in db.execute("SELECT * FROM versions WHERE ref_id=? ORDER BY ordinal", (ident,))]
+            self.event(db, "reference", ident, "updated" if old else "created", item)
+            return item
+
+    def history(self, ident):
+        with self.connect() as db:
+            return [self.unpack(r) for r in db.execute("SELECT * FROM events WHERE entity_id=? ORDER BY seq", (ident,))]
+
+
+def clean_tags(tags):
+    if not isinstance(tags, list) or any(not isinstance(t, str) for t in tags):
+        raise ValueError("Tags must be a list of strings.")
+    return list(dict.fromkeys(t.strip()[:80] for t in tags[:50] if t.strip()))

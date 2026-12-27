@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visual-reference-library"
+version = "0.1.0"
+description = "Local-first visual reference catalogue"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = ["Pillow>=10,<13"]
+
+[project.scripts]
+vrl = "vrl.server:main"
+
+[tool.setuptools.package-data]
+vrl = ["web/*"]
+
+[tool.setuptools.packages.find]
+include = ["vrl*"]
