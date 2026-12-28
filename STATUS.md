@@ -1,5 +1,15 @@
 # IRL and VRL implementation status
 
+## Semantic review · 2026-12-28
+
+- Individual AI enrichment, title assessment, provenance and semantic quality
+  checks are implemented. Unattended filing remains disabled.
+- The live portrait was analysed once through Rust-host GPU admission. Its
+  suggestions await operator review. Four filed-image corrections are proposals
+  only. No source files were renamed or relocated.
+- See [semantic review](docs/SEMANTIC-REVIEW-2026-12-28.md) for evidence,
+  configuration, limitations and activation.
+
 ## Operational readiness · 2026-12-28
 
 - The 12 analysed images were approved, filed to KStore and independently

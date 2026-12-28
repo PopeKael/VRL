@@ -19,6 +19,8 @@ def main():
     parser.add_argument('ariadne', type=Path)
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--port', type=int, default=18804)
+    parser.add_argument('--enrichment-test', action='store_true',
+                        help='Enable simulated single-image enrichment and approval on the isolated snapshot only.')
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding='utf-8-sig'))
     with tempfile.TemporaryDirectory(prefix='irl-snapshot-') as temp:
@@ -37,9 +39,13 @@ def main():
         server.PUBLIC_ORIGIN = f'http://127.0.0.1:{args.port}'
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from irl import webapi
-        _, jobs = webapi.configure(data, config['roots'],
-                                   allow_writes=config.get('allow_archive_writes') is True,
-                                   allow_cleanup=config.get('allow_inbox_cleanup') is True)
+        def fixture(path, **kwargs):
+            return ({'short_name':'Person in Workshop','description':'A person in a workshop with tools and shelves.',
+                     'category':'people','subcategory':'individual','tags':['workshop','tools'],
+                     'asset_type':'image','origin':'unknown','confidence':0.7,
+                     'uncertainty':'Origin cannot be determined from appearance.'}, 'preview fixture')
+        _, jobs = webapi.configure(data, config['roots'], classifier=fixture if args.enrichment_test else None,
+                                   allow_writes=False, allow_cleanup=False)
 
         class SnapshotHandler(server.AriadneHandler):
             def do_GET(self):
@@ -51,6 +57,9 @@ def main():
 
             def do_POST(self):
                 path = self.path.split('?', 1)[0]
+                if args.enrichment_test and re.fullmatch(
+                    r'/irl/api/v1/assets/4ab81732-b98a-4059-9876-b9ff28e387d5/(enrich|enrichment/accept)', path):
+                    return super().do_POST()
                 if not (path == '/irl/api/v1/jobs' or
                         re.fullmatch(r'/irl/api/v1/assets/[0-9a-f-]{36}/inspect-provenance', path)):
                     self.send_json({'error':'Only discovery and metadata inspection are available.'}, 403); return
@@ -73,7 +82,7 @@ def main():
 
             def send_bytes(self, payload, content_type, status=200, **kwargs):
                 if 'text/html' in content_type and status == 200:
-                    banner = b'<div style="background:#634c21;color:white;padding:6px 16px">Catalogue snapshot - real sources, isolated metadata writes, no filing or AI</div>'
+                    banner = b'<div style="background:#634c21;color:white;padding:6px 16px">Catalogue snapshot - isolated metadata writes, no filing or AI</div>'
                     payload = re.sub(br'(<body[^>]*>)', lambda m: m.group(1)+banner, payload, count=1, flags=re.I)
                 return super().send_bytes(payload, content_type, status, **kwargs)
 
