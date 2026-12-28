@@ -141,6 +141,25 @@ class IRLTests(unittest.TestCase):
         self.assertEqual(original, saved.read_bytes()); self.assertFalse(self.source.exists())
         self.assertEqual(saved, cleanup_inbox(self.cat, ident, True))
 
+    def test_assisted_batch_persists_review_results(self):
+        ids = [self.cat.index('inbox', self.source.name)]
+        for n in range(39):
+            name = f'batch-{n}.png'
+            picture(self.inbox / name)
+            ids.append(self.cat.index('inbox', name))
+        jobs = Jobs(self.cat, lambda path: ({'category':'nature','tags':['hill']}, 'fixture'))
+        try:
+            ident = jobs.submit('classify', root='inbox', ids=ids, mode='assisted')
+            self.wait_job(jobs, ident)
+            row = next(r for r in jobs.list() if r['id']==ident)
+            self.assertEqual((40, 40, 0), tuple(row[k] for k in ('total','done','failed')))
+            self.assertTrue(all(self.cat.get(i)['status']=='needs_review' for i in ids))
+            self.assertTrue(all(self.cat.get(i)['suggestion'] for i in ids))
+            self.assertTrue(self.source.exists())
+            self.assertEqual([], list(self.archive.iterdir()))
+        finally:
+            jobs.close()
+
     def test_background_scan_classify_and_resume(self):
         def classify(path): return {'category':'nature','description':'A valley','tags':['hill'],'confidence':.8}, 'fake'
         jobs = Jobs(self.cat, classify)

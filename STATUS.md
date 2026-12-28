@@ -1,5 +1,14 @@
 # IRL and VRL implementation status
 
+## Production acceptance corrections · 2026-12-28
+
+- Inbox selection, assisted analysis, progress and review links are available
+  directly in the compact gallery interface.
+- Production verification completed one image and submitted, paused and
+  cancelled a 40-item batch. No filing was requested.
+- See [production acceptance](docs/PRODUCTION-ACCEPTANCE-2026-12-28.md) for
+  timing samples, limitations and rollback.
+
 ## Batch readiness · 2026-12-28
 
 - Refined initial archive loading, page-scoped selection, job recovery labels
