@@ -1,5 +1,17 @@
 # IRL and VRL implementation status
 
+## Cold start and contextual selection · 2026-12-28
+
+- Established catalogues avoid startup writes when the schema and defaults are
+  already present. Gallery requests share cancellation and retry transient
+  startup failures once without increasing the timeout.
+- Selection exposes analysis, review and filing preview actions for their
+  eligible subsets. Live checks covered the portrait, mixed selection,
+  select-all, deselection, filtering, pagination and return from review.
+- 56 Python tests and 3 JavaScript tests passed. No live inference or filing
+  was initiated. See [cold-start verification](docs/COLD-START-SELECTION-2026-12-28.md)
+  for timings, the full-host cold-start limitation and rollback.
+
 ## Production acceptance corrections · 2026-12-28
 
 - Inbox selection, assisted analysis, progress and review links are available
