@@ -1,5 +1,14 @@
 # IRL and VRL implementation status
 
+## Vision admission investigation · 2026-12-28
+
+- The installed `qwen2.5vl:7b` digest lacked a residency profile for Ollama 0.40.25, context 4096 and parallelism 1. Free VRAM alone does not satisfy Rust admission.
+- Model Lab's existing host calibration path created the exact profile. Calibration took 9.3 s. Ollama reported 5,388,778,863 model bytes fully on GPU, with approximately 6,700 MiB WDDM impact.
+- The existing assisted batch resumed and saved 12 suggestions in 75.8 s with zero failures. No filing or renaming was performed. Host unload verified VRAM recovery from approximately 6,982 to 14,156 MiB.
+- The IRL adapter now passes through the existing Ariadne GPU and model activity contexts. Normal classification still requires a verified profile and cannot calibrate implicitly. Activate the source change at the next normal Ariadne control-plane restart.
+- Model Lab reported acknowledged avatar transitions. IRL operation states were observed live, but the native avatar was not visually inspected. The automated suite passed 31 tests.
+- For an existing installation, run `integration/sync_irl.py` followed by `integration/connect_irl_gpu.py` against the Ariadne checkout and review its diff. The fresh installer includes the connection. Roll back the corresponding source commits if required.
+
 The approved IRL is implemented in `irl/` and installed in the local Ariadne checkout. The Create dashboard links both libraries. Separate views cover archive browsing, inbox, review, jobs and VRL discovery. The existing VRL standalone path remains supported.
 
 The live read-only directory inventory completed with 25,963 entries and zero reported errors. Content hashing continues as a checkpointed background job in `D:/AriadneData/irl`. Directory-only entries are marked unverified until their contents are inspected. Archive writes and inbox cleanup are disabled by default. No archive migration or production-reference changes were made.

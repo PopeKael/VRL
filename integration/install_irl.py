@@ -21,11 +21,12 @@ def build(ariadne):
     anchor = '        if self.workspace_request():\n'
     if s.count(anchor) != 2: raise ValueError('Unexpected workspace dispatch count.')
     # The GET hook runs after the canonical-origin redirect. POST is handled below.
-    s = s.replace(anchor, '        import irl_bridge\n        if irl_bridge.handle(self):\n            return\n' + anchor, 1)
+    hook = '        import irl_bridge\n        if irl_bridge.handle(self, gpu_admission=ai_gpu_admission, model_activity=model_activity):\n            return\n'
+    s = s.replace(anchor, hook + anchor, 1)
     s = replace(s, '"/visual-reference-library", "/system"',
                 '"/visual-reference-library", "/image-reference-library", "/visual-reference-library/discover", "/system"')
     s = replace(s, '        from news_sync_api import handle_post\n',
-                '        import irl_bridge\n        if irl_bridge.handle(self):\n            return\n        from news_sync_api import handle_post\n')
+                hook + '        from news_sync_api import handle_post\n')
     files['server.py'] = s
     h = files['create.html']
     start = h.index('  <section class="vrl-banner"')

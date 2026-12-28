@@ -234,5 +234,28 @@ class IRLTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): classify(self.source)
             request.assert_not_called()
 
+    def test_vision_adapter_uses_host_workload_and_model_activity(self):
+        from irl.ariadne_ai import classify
+        events = []
+
+        @contextmanager
+        def gpu():
+            events.append('gpu acquired')
+            try: yield
+            finally: events.append('gpu released')
+
+        @contextmanager
+        def activity(model, *, context_length):
+            self.assertEqual(4096, context_length)
+            events.append('model acquired')
+            try: yield
+            finally: events.append('model released')
+
+        host = types.SimpleNamespace(DEFAULT_ENDPOINT='http://127.0.0.1:11434', inference_lease=None)
+        with patch.dict(sys.modules, {'ollama_runtime': host}), patch('irl.ariadne_ai.urlopen', side_effect=OSError('offline')):
+            with self.assertRaises(OSError):
+                classify(self.source, gpu_admission=gpu, model_activity=activity)
+        self.assertEqual(['gpu acquired', 'model acquired', 'model released', 'gpu released'], events)
+
 
 if __name__ == '__main__': unittest.main()
