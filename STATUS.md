@@ -1,5 +1,16 @@
 # IRL and VRL implementation status
 
+## Batch readiness · 2026-12-28
+
+- Refined initial archive loading, page-scoped selection, job recovery labels
+  and filing counters. Added reduced-resolution JPEG thumbnail decoding.
+- The historical paused four-image job is superseded by the completed
+  12-image batch. The current host has a matching vision residency profile.
+- No live classification, calibration, filing or archive rename was initiated.
+  Unattended processing remains disabled.
+- See [batch readiness](docs/BATCH-READINESS-2026-12-28.md) for measurements,
+  limits and restart instructions.
+
 ## Semantic review · 2026-12-28
 
 - Individual AI enrichment, title assessment, provenance and semantic quality

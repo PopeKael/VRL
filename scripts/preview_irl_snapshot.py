@@ -21,6 +21,10 @@ def main():
     parser.add_argument('--port', type=int, default=18804)
     parser.add_argument('--enrichment-test', action='store_true',
                         help='Enable simulated single-image enrichment and approval on the isolated snapshot only.')
+    parser.add_argument('--read-only', action='store_true',
+                        help='Block all writes and discovery in the snapshot preview.')
+    parser.add_argument('--baseline-ui', action='store_true', help='Serve the previous UI for timing comparison.')
+    parser.add_argument('--navigation-timing', action='store_true', help='Log navigation to first gallery image.')
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding='utf-8-sig'))
     with tempfile.TemporaryDirectory(prefix='irl-snapshot-') as temp:
@@ -44,7 +48,7 @@ def main():
                      'category':'people','subcategory':'individual','tags':['workshop','tools'],
                      'asset_type':'image','origin':'unknown','confidence':0.7,
                      'uncertainty':'Origin cannot be determined from appearance.'}, 'preview fixture')
-        _, jobs = webapi.configure(data, config['roots'], classifier=fixture if args.enrichment_test else None,
+        _, jobs = webapi.configure(data, config['roots'], classifier=fixture if args.enrichment_test or args.read_only else None,
                                    allow_writes=False, allow_cleanup=False)
 
         class SnapshotHandler(server.AriadneHandler):
@@ -53,9 +57,18 @@ def main():
                            '/page-shell.', '/workspace.css', '/favicon.svg', '/ariadne-')
                 if not self.path.startswith(allowed):
                     self.send_json({'error':'Outside snapshot preview.'}, 404); return
+                path = self.path.split('?', 1)[0]
+                if args.baseline_ui and path in ('/image-reference-library','/irl-ui.js','/irl-ui.css'):
+                    name, mime = {'/image-reference-library':('index_v3.html','text/html; charset=utf-8'),
+                                  '/irl-ui.js':('app_v3.js','text/javascript'),
+                                  '/irl-ui.css':('style_v3.css','text/css')}[path]
+                    self.send_bytes((Path(__file__).resolve().parents[1]/'irl'/'web'/name).read_bytes(),mime)
+                    return
                 super().do_GET()
 
             def do_POST(self):
+                if args.read_only:
+                    self.send_json({'error':'Read-only snapshot. Discovery and jobs are disabled.'}, 403); return
                 path = self.path.split('?', 1)[0]
                 if args.enrichment_test and re.fullmatch(
                     r'/irl/api/v1/assets/4ab81732-b98a-4059-9876-b9ff28e387d5/(enrich|enrichment/accept)', path):
@@ -83,6 +96,11 @@ def main():
             def send_bytes(self, payload, content_type, status=200, **kwargs):
                 if 'text/html' in content_type and status == 200:
                     banner = b'<div style="background:#634c21;color:white;padding:6px 16px">Catalogue snapshot - isolated metadata writes, no filing or AI</div>'
+                    if args.navigation_timing:
+                        banner += (b"<script>document.addEventListener('load',function(e){"
+                                   b"if(e.target.tagName==='IMG'&&e.target.closest('#gallery')&&!window.irlTimed){"
+                                   b"window.irlTimed=true;console.info('IRL NAV first-thumbnail '+Math.round(performance.now())+' ms');}"
+                                   b"},true)</script>")
                     payload = re.sub(br'(<body[^>]*>)', lambda m: m.group(1)+banner, payload, count=1, flags=re.I)
                 return super().send_bytes(payload, content_type, status, **kwargs)
 
