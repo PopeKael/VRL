@@ -21,6 +21,12 @@ def png(metadata=None):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_display_metadata_removes_control_characters(self):
+        from vrl.metadata import safe_value
+        self.assertEqual('Camera', safe_value(b'Camera' + bytes([0])))
+        self.assertEqual('Camera', safe_value('Cam' + chr(0) + 'era'))
+        self.assertEqual('Camera', safe_value('Camera'.encode('utf-16')))
+
     def test_embedded_iptc_xmp_and_portrait(self):
         with tempfile.TemporaryDirectory() as temp:
             lib = Library(temp)

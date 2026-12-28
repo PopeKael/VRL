@@ -1,6 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const api = async (path, method = "GET", body) => {
+  const displayMetadata = value => JSON.stringify(value, (_, v) =>
+    typeof v === "string" ? v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "") : v, 2);
+  const api = async (path, method = "GET", body) => {
   const r = await fetch("api/v1/" + path, {
     method, headers: body ? {"Content-Type": "application/json"} : {},
     body: body ? JSON.stringify(body) : undefined
@@ -52,7 +54,7 @@ async function detail(id) {
     $("edit-tags").value = current.tags.join(", "); $("edit-approved").checked = current.approved;
     $("edit-origin").value = current.origin || "other"; $("edit-purpose").value = current.purpose || "unspecified";
     $("edit-provenance").value = JSON.stringify(current.provenance, null, 2);
-    $("detail-metadata").textContent = JSON.stringify(current.source_metadata || {}, null, 2);
+      $("detail-metadata").textContent = displayMetadata(current.source_metadata || {});
     $("existing").replaceChildren(new Option("Create a new reference", ""));
     refs.forEach(r => $("existing").add(new Option(r.name + " · " + r.category, r.id)));
     $("ref-name").value = current.title; $("master").checked = false;
@@ -140,7 +142,7 @@ $("inspect").onclick = async () => {
     $("reg-origin").value = result.suggestions.origin; $("reg-purpose").value = result.suggestions.purpose;
     $("provenance").value = JSON.stringify(result.suggestions.provenance, null, 2);
     ["title","description","tags","origin","provenance"].forEach(k => $(k + "-source").textContent = result.sources[k]);
-    $("inspect-metadata").textContent = JSON.stringify(result.facts, null, 2);
+      $("inspect-metadata").textContent = displayMetadata(result.facts);
     $("review").hidden = false; $("inspection-visual").hidden = false; $("register-submit").hidden = Boolean(duplicate);
     $("open-duplicate").hidden = !duplicate;
     if (duplicate) $("register-error").textContent = "Identical image already registered.";

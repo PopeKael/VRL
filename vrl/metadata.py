@@ -12,13 +12,19 @@ MAX_SIDECAR = 256 * 1024
 SIDECAR_EXTENSIONS = (".json", ".xmp", ".txt")
 
 
+def display_text(value):
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", value).strip()
+
+
 def safe_value(value, depth=0):
     if depth > 5:
         return "[nested value]"
     if isinstance(value, bytes):
-        return value[:4096].decode("utf-8", errors="replace")
+        value = value[:4096]
+        encoding = "utf-16" if value.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8"
+        return display_text(value.decode(encoding, errors="replace"))
     if isinstance(value, str):
-        return value[:65536]
+        return display_text(value[:65536])
     if isinstance(value, (bool, int, float)) or value is None:
         return value
     if isinstance(value, dict):
@@ -115,7 +121,7 @@ def inspect(data, filename, sidecars=(), directory=""):
     def choose(field, candidates, fallback):
         for value, source in candidates:
             if isinstance(value, str) and value.strip():
-                suggestions[field], sources[field] = value.strip()[:4000], source
+                suggestions[field], sources[field] = display_text(value)[:4000], source
                 return
         suggestions[field], sources[field] = fallback, "suggestion"
     side = [s["content"] for s in sidecars if s["format"] == "json" and isinstance(s["content"], dict)]

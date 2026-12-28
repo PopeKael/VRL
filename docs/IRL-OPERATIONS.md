@@ -65,4 +65,53 @@ Rollback by stopping the control plane, preserving the IRL data and reverting th
 
 ## API
 
+## Browse performance review, 28 December 2026
+
+The default view sorts by image date, newest first. Dates prefer valid EXIF
+capture time, then a valid leading filename date, then filesystem modification
+time. The catalogue records the source of each date. Recently added sorts by
+catalogue creation time. Search relevance uses FTS5 BM25 when a query is present.
+Search indexes titles, descriptions, categories and tags. Initial titles are
+filename stems. No semantic model is used.
+
+The real 25,963-image catalogue was copied to a disposable local database for
+measurement. No archive files or production catalogue rows were changed.
+The one-time schema 2 backfill took 2.31 s on the copy. It found 50 capture
+dates and 25,913 filename dates.
+
+| Measurement | Result |
+| --- | --- |
+| Previous list query and count, median of 10 | 88.66 ms |
+| Indexed list and count, median of 10 | 4.66 ms |
+| Updated API dispatch, median of 10 | 4.88 ms |
+| Cold thumbnail generation, 10 real images | 55–596 ms, median 294 ms |
+| Warm local thumbnail, same images | 3–35 ms, median 7 ms |
+| Initial SMB stat sample | 3–6 ms |
+| Browser preview, warm gallery render / first image | 14 / 29 ms |
+| City search, relevance, median of 10 | 9.07 ms |
+
+The old query used a temporary B-tree for ordering. The new query uses
+assets_browse_date. The city query returned 265 matches, all in titles, with
+zero matches in descriptions, categories or tags. The sampled original
+read/decode times were 96–669 ms. Cache state and sample order affect these
+figures, so cold generation comparisons are not a controlled speedup claim.
+The browser preview used a disposable catalogue and loopback, without the
+production page shell. First-image timing starts at browse request initiation.
+The inventory and scan jobs were completed during measurement, so concurrent
+hashing contention remains unmeasured.
+
+Run the read-only source benchmark with
+`python -B scripts/benchmark_irl_browse.py --data D:/AriadneData/irl`.
+It requires a checkpointed database without an active WAL and creates a
+temporary copy. Use `?perf=1` on the browse page for browser console timings.
+The metrics endpoint reports cumulative SQL, API, cache hit and generation
+timings for the running process. Local thumbnails are capped at 512 MiB and
+trimmed by creation age. A cold miss still needs the share and image decoding.
+
+Before activation, back up the live catalogue with the documented SQLite
+backup command. The next normal control-plane start performs the schema 2
+backfill. No restart or production migration was performed during this review.
+For rollback, stop the control plane and restore the pre-upgrade backup into
+a separate data directory with the previous source revision.
+
 The Ariadne-authenticated interface uses `/irl/api/v1/`. GET endpoints include `info`, `assets` with `q`, `root`, `status`, `category`, `offset` and `limit`, `assets/<id>`, `assets/<id>/thumbnail`, `assets/<id>/content`, `jobs` and `jobs/<id>`. POST endpoints include `assets/<id>/review`, `assets/<id>/undo-review`, `assets/<id>/import`, `jobs` and `jobs/<id>/{pause,resume,cancel,retry}`. Writes require a trusted origin and JSON. Job kinds are `inventory`, `scan`, `classify`, `file` and `cleanup`. Filing and cleanup require the corresponding configuration flags. Search returns `items` and `total`.

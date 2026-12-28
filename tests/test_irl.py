@@ -12,7 +12,7 @@ import types
 import threading
 
 from PIL import Image
-from irl.catalogue import Catalogue, digest
+from irl.catalogue import Catalogue, digest, image_date
 from irl.filing import file_asset, cleanup_inbox
 from irl.jobs import Jobs
 
@@ -55,6 +55,23 @@ class IRLTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.cat.content(ident)
         self.cat.index('inbox', self.source.name)
         self.assertEqual('needs_review', self.cat.get(ident)['status'])
+
+    def test_browse_order_search_and_compact_results(self):
+        for name in ('2024-01-01-city.png', '2025-02-01-forest.png', '2023-03-01-city.png'):
+            picture(self.archive / name)
+            self.cat.index('archive', name)
+        newest = self.cat.search(root='archive', compact=True)['items']
+        self.assertTrue(newest[0]['title'].startswith('2025'))
+        self.assertEqual('filename', newest[0]['date_source'])
+        self.assertNotIn('metadata', newest[0])
+        oldest = self.cat.search(root='archive', sort='oldest')['items']
+        self.assertTrue(oldest[0]['title'].startswith('2023'))
+        self.assertEqual(2, self.cat.search('city', sort='relevance')['total'])
+        for order in ('recently_added', 'alphabetical'):
+            self.assertEqual(1, len(self.cat.search(root='archive', sort=order, limit=1)['items']))
+        with self.assertRaises(ValueError): self.cat.search(sort='invalid')
+        self.assertEqual('capture', image_date({'capture_date':'2020:04:05 12:30:00'}, '2024-01-01-x.jpg', 0)[1])
+        self.assertEqual('filesystem', image_date({}, '2024-99-99-x.jpg', 0)[1])
 
     def test_review_undo_and_conflict_guard(self):
         ident = self.cat.index('inbox', self.source.name)
