@@ -41,9 +41,25 @@ class BatchReadinessTests(unittest.TestCase):
         file_asset(self.cat,self.ident,True)
         s = self.cat.summary()
         self.assertEqual((0,1,1,0),(s['ready_to_file'],s['archive_verified'],s['awaiting_cleanup'],s['filed']))
+        self.assertEqual(0,s['active_inbox'])
+        self.assertEqual(0,self.cat.search(root='inbox',compact=True)['total'])
+        self.assertEqual(1,self.cat.search(root='inbox',status='awaiting_cleanup',compact=True)['total'])
+        self.assertEqual(1,self.cat.search(root='archive',compact=True)['total'])
         cleanup_inbox(self.cat,self.ident,True)
         s = self.cat.summary()
         self.assertEqual((0,1,0,1),(s['ready_to_file'],s['archive_verified'],s['awaiting_cleanup'],s['filed']))
+
+    def test_job_detail_exposes_progress_counts(self):
+        with self.cat.connect() as db:
+            db.execute('INSERT INTO jobs VALUES(?,?,?,?,?,?,?)',
+                       ('progress','file','paused','{}',stamp(),stamp(),'Paused by operator.'))
+            for item,state in [('a','done'),('b','error'),('c','pending')]:
+                db.execute('INSERT INTO job_items(job_id,item,state) VALUES(?,?,?)',('progress',item,state))
+        jobs=Jobs(self.cat)
+        try:
+            row=jobs.detail('progress')['job']
+            self.assertEqual((3,2),(row['total'],row['done']))
+        finally: jobs.close()
 
     def test_historical_pause_is_not_next_action(self):
         with self.cat.connect() as db:

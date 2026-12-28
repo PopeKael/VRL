@@ -1,5 +1,14 @@
 # IRL and VRL implementation status
 
+## Production operational acceptance · 2026-12-28
+
+- Three full-host cold starts rendered the production archive directly.
+  Two controlled assets completed analysis, review, preview and guarded filing.
+- The original intermittent cold-start failure remains unexplained. Keep the
+  new request diagnostics available if it recurs. No GitHub push was made.
+- See [operational acceptance](docs/IRL-OPERATIONAL-ACCEPTANCE-2026-12-28.md)
+  for measurements, integrity checks, evidence and remaining limitations.
+
 ## Cold start and contextual selection · 2026-12-28
 
 - Established catalogues avoid startup writes when the schema and defaults are
