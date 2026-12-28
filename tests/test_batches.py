@@ -3,9 +3,11 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
+from urllib.parse import quote
 
 from PIL import Image
-from irl import batches
+from irl import batches, webapi
 from irl.catalogue import Catalogue, dump, stamp
 from irl.jobs import Jobs
 from irl.filing import plan_asset, file_asset
@@ -86,6 +88,27 @@ class BatchTests(unittest.TestCase):
         self.assertFalse(reviewed['concerns'])
         self.assertEqual('OVERLAY-042',batches.candidate(dict(self.cat.get(self.ids[0]),status='needs_review'),
             {'short_name':'Other Title','category':'technology'})['title'])
+
+    def test_collective_api_uses_prepared_destinations(self):
+        job = self.analysed()
+        jobs = Jobs(self.cat, allow_writes=True)
+        self.addCleanup(jobs.close)
+        with patch.object(webapi, '_instance', (self.cat,jobs)):
+            entries, reserved = [], []
+            for ident in sorted(self.ids):
+                _, _, plan = webapi.dispatch('GET',f'/irl/api/v1/batches/{job}/plan/{ident}?avoid=' +
+                                            quote(json.dumps(reserved)))
+                reserved.append(plan['relative'])
+                entries.append(dict(id=ident,token=plan['token'],acknowledged=True,destination=plan['relative']))
+            _, _, result = webapi.dispatch('POST',f'/irl/api/v1/batches/{job}/approve-and-file',{'entries':entries})
+            deadline = time.monotonic()+10
+            while time.monotonic()<deadline:
+                state = jobs.detail(result['job'])['job']['state']
+                if state in ('completed','paused','failed'): break
+                time.sleep(.03)
+            self.assertEqual('completed',state)
+            self.assertTrue(all(batches.describe(self.cat,i)['filed'] for i in self.ids))
+            self.assertTrue(all((self.archive / p).is_file() for p in reserved))
 
 
 if __name__ == '__main__': unittest.main()
