@@ -38,10 +38,15 @@ def main():
         os.environ['ARIADNE_VRL_URL'] = f'http://127.0.0.1:{vrl.server_port}'
         sys.path.insert(0, str(a.ariadne.resolve()/'control-plane'))
         import server
+        server.LOCAL_HTTP_ONLY = True
+        server.PUBLIC_ORIGIN = f'http://127.0.0.1:{a.port}'
+        # Exercise the checkout under review even before it is installed in Ariadne.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from irl import webapi
         cat, jobs = webapi.configure(root/'irl', {'archive':archive,'inbox':inbox},
             classifier=lambda p: ({'category':'nature','description':'Illustrated landscape','tags':['mountains'],
-                                   'confidence':.82,'alternatives':[{'category':'places','confidence':.61}]}, 'preview-fake'))
+                                   'confidence':.82,'alternatives':[{'category':'places','confidence':.61}]}, 'preview-fake'),
+            allow_writes=True, allow_cleanup=True)
         for name in cat.discover('archive'): cat.index('archive', name)
         ident = cat.index('inbox', '2026-07-01-portrait.png')
         jobs.submit('classify', ids=[ident])

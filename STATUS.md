@@ -1,5 +1,16 @@
 # IRL and VRL implementation status
 
+## Operational readiness · 2026-12-28
+
+- The 12 analysed images were approved, filed to KStore and independently
+  verified. Inbox copies were removed after retaining verified recovery copies.
+- SQLite integrity passed. The incremental archive inspection found 25,975
+  unchanged paths. No existing archive files were reorganised.
+- Manual filing is configured. Unattended filing remains disabled pending
+  human acceptance. The updated control plane requires a normal restart.
+- See [readiness and recovery](docs/READINESS-2026-12-28.md) for measurements,
+  limitations and the reorganisation proposal.
+
 ## Vision admission investigation · 2026-12-28
 
 - The installed `qwen2.5vl:7b` digest lacked a residency profile for Ollama 0.40.25, context 4096 and parallelism 1. Free VRAM alone does not satisfy Rust admission.

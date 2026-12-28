@@ -85,11 +85,10 @@ CREATE TABLE IF NOT EXISTS events(
 
 
 class Library:
-    def __init__(self, data_dir, roots=None):
+    def __init__(self, data_dir, roots=None, storage_dir=None):
         self.data = Path(data_dir).resolve()
         self.data.mkdir(parents=True, exist_ok=True)
         self.blobs = self.data / "assets"
-        self.blobs.mkdir(exist_ok=True)
         self.roots = {str(k): Path(v).resolve() for k, v in (roots or {}).items()}
         if any(not k or not p.is_dir() for k, p in self.roots.items()):
             raise ValueError("Every named source root must exist.")
@@ -108,6 +107,19 @@ class Library:
                     db.execute("UPDATE assets SET origin=kind WHERE kind IN ('photograph','generated')")
                     db.execute("UPDATE assets SET purpose='production' WHERE kind='production'")
                     db.execute("PRAGMA user_version=2")
+            db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+            saved = db.execute("SELECT value FROM settings WHERE key='managed_storage'").fetchone()
+            previous = Path(saved[0]) if saved else self.data / "assets"
+            configured = Path(storage_dir).expanduser().resolve() if storage_dir else previous
+            if configured != previous:
+                # An existing library may only switch to a pre-copied, verified store.
+                for row in db.execute("SELECT relative_path,sha256 FROM assets WHERE root IS NULL"):
+                    candidate = configured / row["relative_path"]
+                    if not candidate.is_file() or hashlib.sha256(candidate.read_bytes()).hexdigest() != row["sha256"]:
+                        raise ValueError("Managed storage change requires verified copies of existing assets.")
+            configured.mkdir(parents=True, exist_ok=True)
+            self.blobs = configured
+            db.execute("INSERT OR REPLACE INTO settings VALUES('managed_storage',?)", (str(configured),))
 
     @contextmanager
     def connect(self):
@@ -194,6 +206,30 @@ class Library:
             result["duplicate_id"] = row["id"] if row else None
         return result
 
+    def store_managed(self, data, digest, ext):
+        """Publish verified bytes without replacing any existing managed image."""
+        relative = digest + ext
+        destination = self.blobs / relative
+        temporary = self.blobs / (uid() + ".partial")
+        try:
+            with temporary.open("xb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if hashlib.sha256(temporary.read_bytes()).hexdigest() != digest:
+                raise Conflict("Managed copy failed verification.")
+            try:
+                if os.name == "nt":
+                    os.rename(temporary, destination)
+                else:
+                    os.link(temporary, destination)
+            except FileExistsError:
+                if hashlib.sha256(destination.read_bytes()).hexdigest() != digest:
+                    raise Conflict("Managed file has changed.")
+        finally:
+            temporary.unlink(missing_ok=True)
+        return relative
+
     def register(self, fields, data=None):
         legacy = fields.get("kind")
         origin = fields.get("origin", legacy if legacy in ("photograph", "generated") else "other")
@@ -221,18 +257,25 @@ class Library:
         ident = uid()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            existing = db.execute("SELECT id FROM assets WHERE sha256=?", (digest,)).fetchone()
+            existing = db.execute("SELECT id,root,relative_path FROM assets WHERE sha256=?", (digest,)).fetchone()
             if existing:
+                if (root is None and existing["root"] is not None
+                        and provenance.get("irl_asset_id") and provenance.get("sha256") == digest):
+                    relative = self.store_managed(data, digest, ext)
+                    self.event(db, "asset", existing["id"], "linked_source_preserved",
+                               {"root": existing["root"], "path": existing["relative_path"]})
+                    db.execute("UPDATE assets SET root=NULL,relative_path=? WHERE id=?",
+                               (relative, existing["id"]))
+                    item = self.unpack(db.execute("SELECT * FROM assets WHERE id=?", (existing["id"],)).fetchone())
+                    self.event(db, "asset", existing["id"], "managed_copy_added", provenance)
+                    item["managed_copy_added"] = True
+                    return item
+                if provenance.get('irl_asset_id') and provenance.get('sha256') == digest:
+                    self.event(db, "asset", existing["id"], "import_seen", provenance)
+                    db.commit()
                 raise Conflict("Identical image already registered.", existing["id"])
             if root is None:
-                relative = digest + ext
-                dest = self.blobs / relative
-                try:
-                    with dest.open("xb") as f:
-                        f.write(data)
-                except FileExistsError:
-                    if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
-                        raise Conflict("Managed file has changed.")
+                relative = self.store_managed(data, digest, ext)
             db.execute("""INSERT INTO assets(id,sha256,kind,title,description,tags,provenance,approved,root,
                        relative_path,mime,width,height,created_at,origin,purpose,source_metadata)
                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",

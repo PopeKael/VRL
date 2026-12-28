@@ -10,6 +10,9 @@ requires-python = ">=3.11"
 license = {text = "MIT"}
 dependencies = ["Pillow>=10,<13"]
 
+[project.optional-dependencies]
+mcp = ["mcp>=1,<3"]
+
 [project.scripts]
 vrl = "vrl.server:main"
 

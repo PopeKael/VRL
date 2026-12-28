@@ -163,10 +163,12 @@ def main():
     parser = argparse.ArgumentParser(description="Visual Reference Library")
     parser.add_argument("--data", type=Path, default=Path.home() / ".vrl")
     parser.add_argument("--config", type=Path, help="JSON file containing named source roots")
+    parser.add_argument("--storage", type=Path, help="Independent managed asset storage directory")
     parser.add_argument("--port", type=int, default=18791)
     args = parser.parse_args()
-    roots = json.loads(args.config.read_text(encoding="utf-8"))["roots"] if args.config else {}
-    library = Library(args.data, roots)
+    config = json.loads(args.config.read_text(encoding="utf-8")) if args.config else {}
+    roots = config.get("roots", {})
+    library = Library(args.data, roots, args.storage or config.get("managed_storage") or os.environ.get("ARIADNE_VRL_STORAGE"))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(library))
     print(f"VRL listening on http://127.0.0.1:{server.server_port}", flush=True)
     try:

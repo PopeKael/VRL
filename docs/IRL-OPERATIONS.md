@@ -22,7 +22,7 @@ On Windows the default data directory is `D:/AriadneData/irl` when D: exists. Ot
 }
 ```
 
-Archive writes and inbox cleanup are disabled by default. Enable them only for a reviewed destination and after testing recovery on disposable copies. Filing accepts reviewed inbox images with a valid `YYYY-MM-DD` filename prefix and copies them to year/month folders without overwrite. Cleanup is a separate opt-in job. It verifies the destination and index, retains a verified local recovery copy, then removes the inbox copy. Recovery copies are not automatically deleted. No operation reorganises existing archive files.
+Archive writes and inbox cleanup are disabled by default. Enable them only for a reviewed destination and after testing recovery on disposable copies. Filing uses the configured category routes and preserves meaningful names. Date selection and fallback rules are documented in [the readiness report](READINESS-2026-12-28.md). Existing files are never overwritten. Cleanup is a separate opt-in job. It verifies the destination and index, retains a verified local recovery copy, then removes the inbox copy. Recovery copies are not automatically deleted. No operation reorganises existing archive files.
 
 The local vision adapter uses `qwen2.5vl:7b` by default. Set `ARIADNE_IRL_MODEL` to change it. Requests require an admitted Rust-host inference lease and release it afterward. A denial pauses the job. Manual browsing and review need no GPU. Autonomous classification requires an explicit versioned category allowlist and confidence threshold. Model confidence is uncalibrated, so assisted review is the recommended initial mode. Autonomous classification does not file images.
 

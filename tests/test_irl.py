@@ -104,7 +104,7 @@ class IRLTests(unittest.TestCase):
         with self.assertRaises(ValueError): file_asset(self.cat, ident)
         before = digest(self.source)
         result = file_asset(self.cat, ident, True)
-        target = self.archive / '2026' / '02' / self.source.name
+        target = self.archive / 'Other' / '2026' / self.source.name
         self.assertEqual(before, digest(target)); self.assertEqual(before, digest(self.source))
         self.assertTrue(result['source_retained'])
         self.assertEqual(result, file_asset(self.cat, ident, True))
@@ -132,7 +132,7 @@ class IRLTests(unittest.TestCase):
         with self.assertRaises(ValueError): cleanup_inbox(self.cat, ident, True)
         file_asset(self.cat, ident, True)
         with self.assertRaises(ValueError): cleanup_inbox(self.cat, ident)
-        destination = self.archive / '2026' / '02' / self.source.name
+        destination = self.archive / 'Other' / '2026' / self.source.name
         destination.write_bytes(b'changed')
         with self.assertRaises(ValueError): cleanup_inbox(self.cat, ident, True)
         self.assertEqual(original, self.source.read_bytes())
