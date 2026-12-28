@@ -11,6 +11,7 @@ import sys
 from urllib.parse import parse_qs, urlsplit
 
 from .library import CATEGORIES, KINDS, ORIGINS, PURPOSES, MAX_BYTES, Conflict, Library, encode
+from reference_viewer import resource
 
 WEB = Path(__file__).with_name("web")
 ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -63,6 +64,10 @@ def handler_for(library):
                     body = {}
                 parsed = urlsplit(self.path)
                 path, query = parsed.path, parse_qs(parsed.query)
+                if method == "GET" and path in ("/reference-viewer.js", "/reference-viewer.css"):
+                    mime, data = resource(path[1:])
+                    self.reply(200, data, mime)
+                    return
                 if method == "GET" and path in ("/", "/app.js", "/style.css"):
                     file = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}[path]
                     mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",

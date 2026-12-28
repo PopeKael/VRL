@@ -16,6 +16,7 @@ vrl = "vrl.server:main"
 [tool.setuptools.package-data]
 vrl = ["web/*"]
 irl = ["web/*"]
+reference_viewer = ["web/*"]
 
 [tool.setuptools.packages.find]
-include = ["vrl*", "irl*"]
+include = ["vrl*", "irl*", "reference_viewer*"]

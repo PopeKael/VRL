@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Visual Reference Library</title><link rel="stylesheet" href="style.css"></head>
+<title>Visual Reference Library</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reference-viewer.css"></head>
 <body>
 <header><div><small>LOCAL CREATIVE TOOLS</small><h1>Visual Reference Library</h1>
 <p>Organise reusable visual references while keeping originals in place.</p></div>
@@ -52,7 +52,7 @@
 </div>
 </form></dialog>
 <dialog id="detail"><form id="detail-form">
-<h2>Asset details</h2><img id="preview" alt="Asset preview">
+<h2>Asset details</h2><div id="preview-viewer"></div>
 <p id="asset-info"></p>
 <label>Title<input id="edit-title" required maxlength="200"></label>
 <label>Description<textarea id="edit-description"></textarea></label>
@@ -71,5 +71,5 @@
 <button type="button" id="history">Show history</button><pre id="history-output" hidden></pre>
 <p id="detail-status" role="status"></p>
 </form></dialog>
-<script src="app.js"></script>
+<script src="reference-viewer.js"></script><script src="app.js"></script>
 </body></html>

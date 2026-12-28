@@ -15,4 +15,6 @@ if __name__ == '__main__':
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, dest)
     shutil.copyfile(ROOT / 'integration' / 'irl_bridge.py', target.parent / 'irl_bridge.py')
+    shutil.copytree(ROOT / 'reference_viewer', target.parent / 'reference_viewer', dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     print('Updated installed IRL package in', target)

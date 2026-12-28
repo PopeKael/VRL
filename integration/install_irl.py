@@ -54,7 +54,7 @@ def build(ariadne):
                                      '["/create","/image-reference-library","/visual-reference-library/discover","/image","/video"')
     files['vrl-workspace.html'] = replace(files['vrl-workspace.html'],
         '<iframe title="Visual Reference Library"',
-        '<a class="ws-button" href="/visual-reference-library/discover">Discover from IRL</a>\n<iframe title="Visual Reference Library"')
+        '<a class="ws-button" href="/visual-reference-library/discover">Discover from IRL</a>\n<iframe allow="fullscreen" allowfullscreen title="Visual Reference Library"')
     return files
 
 
@@ -74,6 +74,8 @@ def main():
     for name, content in files.items():
         (target / name).write_text(content, encoding='utf-8')
     shutil.copytree(ROOT / 'irl', target / 'irl', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    shutil.copytree(ROOT / 'reference_viewer', target / 'reference_viewer', dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     shutil.copyfile(ROOT / 'integration' / 'irl_bridge.py', target / 'irl_bridge.py')
     print('IRL integration written to', target)
 

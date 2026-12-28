@@ -13,7 +13,7 @@ const $ = id => document.getElementById(id);
 };
 const tags = s => s.split(",").map(t => t.trim()).filter(Boolean);
 const options = (el, values) => values.forEach(v => el.add(new Option(v, v)));
-let current = null, refs = [], offset = 0, generation = 0, legacyService = false;
+let current = null, refs = [], offset = 0, generation = 0, legacyService = false, detailViewer = null;
 async function gallery(reset = true) {
   const request = ++generation;
   if (reset) { offset = 0; $("gallery").replaceChildren(); }
@@ -23,8 +23,11 @@ async function gallery(reset = true) {
     const data = await api("assets?" + params);
     if (request !== generation) return;
     data.items.forEach(item => {
-      const tile = document.createElement("button");
+      const tile = document.createElement("article");
       tile.className = "tile";
+      const thumb = document.createElement("button"); thumb.type = "button"; thumb.className = "rv-thumb";
+      thumb.setAttribute("aria-label", "View original: " + item.title);
+      thumb.onclick = () => ReferenceViewer.open({url:"api/v1/assets/" + item.id + "/content", title:item.title});
       const image = document.createElement("img");
       image.src = "api/v1/assets/" + item.id + "/thumbnail";
       image.alt = ""; image.loading = "lazy";
@@ -34,8 +37,10 @@ async function gallery(reset = true) {
       info.textContent = (item.origin || item.kind) + " · " + (item.purpose || "unspecified") + " · " + (item.approved ? "Approved" : "Pending");
       const group = document.createElement("span");
       group.textContent = item.references.map(r => r.name + " · " + r.category).join(", ") || "No reference identity";
-      body.append(title, info, group); tile.append(image, body);
-      tile.onclick = () => detail(item.id);
+      thumb.append(image);
+      const review = document.createElement("button"); review.type = "button"; review.textContent = "Review";
+      review.onclick = () => detail(item.id);
+      body.append(title, info, group, review); tile.append(thumb, body);
       $("gallery").append(tile);
     });
     offset += data.items.length;
@@ -47,7 +52,7 @@ async function detail(id) {
   try {
     current = await api("assets/" + id);
     refs = await api("references");
-    $("preview").src = "api/v1/assets/" + id + "/content";
+    if (detailViewer) detailViewer.destroy();
     $("asset-info").textContent = current.kind + " · " + current.width + " × " + current.height +
       " · " + current.id + " · " + JSON.stringify(current.provenance);
     $("edit-title").value = current.title; $("edit-description").value = current.description;
@@ -62,9 +67,11 @@ async function detail(id) {
     $("save-asset").disabled = legacyService; $("link-ref").disabled = legacyService;
     $("history-output").hidden = true;
     $("new-ref").hidden = false;
-    $("detail").showModal();
+    if (!$("detail").open) $("detail").showModal();
+    detailViewer = ReferenceViewer.mount($("preview-viewer"), {url:"api/v1/assets/" + id + "/content", title:current.title});
   } catch (e) { $("status").textContent = e.message; }
 }
+$("detail").addEventListener("close", () => { if (detailViewer) detailViewer.destroy(); detailViewer = null; });
 $("detail-form").onsubmit = async e => {
   e.preventDefault();
   try {
