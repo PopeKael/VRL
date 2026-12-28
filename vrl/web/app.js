@@ -27,7 +27,7 @@ async function gallery(reset = true) {
       tile.className = "tile";
       const thumb = document.createElement("button"); thumb.type = "button"; thumb.className = "rv-thumb";
       thumb.setAttribute("aria-label", "View original: " + item.title);
-      thumb.onclick = () => ReferenceViewer.open({url:"api/v1/assets/" + item.id + "/content", title:item.title});
+      thumb.onclick = () => ReferenceViewer.open({source:"api/v1/assets/" + item.id + "/content", metadata:{title:item.title}});
       const image = document.createElement("img");
       image.src = "api/v1/assets/" + item.id + "/thumbnail";
       image.alt = ""; image.loading = "lazy";
@@ -68,7 +68,7 @@ async function detail(id) {
     $("history-output").hidden = true;
     $("new-ref").hidden = false;
     if (!$("detail").open) $("detail").showModal();
-    detailViewer = ReferenceViewer.mount($("preview-viewer"), {url:"api/v1/assets/" + id + "/content", title:current.title});
+    detailViewer = ReferenceViewer.mount($("preview-viewer"), {source:"api/v1/assets/" + id + "/content", metadata:{title:current.title}});
   } catch (e) { $("status").textContent = e.message; }
 }
 $("detail").addEventListener("close", () => { if (detailViewer) detailViewer.destroy(); detailViewer = null; });

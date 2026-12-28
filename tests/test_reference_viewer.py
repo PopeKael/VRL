@@ -3,6 +3,8 @@ import io
 from pathlib import Path
 import tempfile
 import unittest
+import subprocess
+import sys
 
 from PIL import Image
 from irl.catalogue import Catalogue
@@ -13,6 +15,13 @@ from integration.vrl_bridge import proxy_path
 
 
 class ReferenceViewerTests(unittest.TestCase):
+    def test_library_imports_are_independent(self):
+        for module, excluded in [('vrl.server', 'irl'), ('irl.webapi', 'vrl')]:
+            code = (f"import sys; sys.modules[{excluded!r}] = None; "
+                    f"import {module}; from reference_viewer import resource; "
+                    "assert resource('reference-viewer.js')[1]")
+            subprocess.run([sys.executable, '-B', '-c', code], check=True)
+
     def test_source_pixels_and_no_source_writes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
