@@ -72,3 +72,14 @@ Screenshots use an isolated preview. The dashboard uses simulated runtime status
   The native avatar window was unavailable for visual inspection.
 - The running production control plane was left untouched. A normal restart
   is required to activate the installed source changes.
+
+## Operational acceptance corrections · 2026-12-28
+
+The Inbox separates active records from filed history and recommends the next
+persisted workflow step. Approved images have explicit destination and filing
+actions. Source inspection reconciles technical fields without replacing
+approved descriptions. The native UI was checked against a temporary live
+catalogue snapshot and real read-only sources. The specified live portrait
+was inspected without filing it. See
+[the acceptance report](docs/OPERATIONAL-ACCEPTANCE-2026-12-28.md) for limits
+and restart instructions. Unattended processing remains disabled.

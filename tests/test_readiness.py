@@ -149,3 +149,79 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(0,self.cat.search('Winter')['total'])
         self.cat.undo_review(ident)
         self.assertEqual(1,self.cat.search('Winter')['total'])
+
+    def test_active_inbox_history_and_reappearing_path(self):
+        ident = self.asset('history.png')
+        self.cat.review(ident, {'title':'Approved','category':'nature'})
+        file_asset(self.cat, ident, True)
+        cleanup_inbox(self.cat, ident, True)
+        self.assertEqual(0, self.cat.search(root='inbox')['total'])
+        self.assertEqual(1, self.cat.search(root='inbox', status='source_removed')['total'])
+        self.assertEqual(0, self.cat.summary()['active_inbox'])
+        self.image(self.inbox/'history.png', 'blue')
+        with self.cat.connect() as db:
+            self.cat.inventory_batch(db, 'inbox', [('history.png', (self.inbox/'history.png').stat())])
+        self.assertEqual('source_removed', self.cat.get(ident)['status'])
+        self.assertEqual(1, self.cat.summary()['exceptions'])
+        with self.assertRaises(ValueError): self.cat.index('inbox','history.png')
+        with self.assertRaises(ValueError): self.cat.review(ident, {'title':'Changed'})
+        with self.assertRaises(ValueError): self.cat.undo_review(ident)
+
+    def test_inspection_reconciles_only_technical_fields(self):
+        ident = self.asset('portrait.png')
+        self.cat.review(ident, {'title':'Wazza in the Workshop','category':'people/wazza',
+                                'description':'Approved description','tags':['approved']})
+        original = (self.inbox/'portrait.png').read_bytes()
+        with self.cat.connect() as db:
+            db.execute('UPDATE assets SET width=0,height=0 WHERE id=?',(ident,))
+        first = self.cat.inspect_provenance(ident)
+        second = self.cat.inspect_provenance(ident)
+        item = self.cat.get(ident)
+        self.assertEqual(first, second)
+        self.assertEqual((48,32),(item['width'],item['height']))
+        self.assertEqual(('Wazza in the Workshop','people/wazza','Approved description',['approved']),
+                         (item['title'],item['category'],item['description'],item['tags']))
+        self.assertEqual('extracted',item['metadata']['source_inspection']['state'])
+        self.assertEqual(original,(self.inbox/'portrait.png').read_bytes())
+        (self.inbox/'portrait.png').unlink()
+        with self.assertRaises(OSError): self.cat.inspect_provenance(ident)
+        item = self.cat.get(ident)
+        self.assertEqual('unavailable',item['metadata']['source_inspection']['state'])
+        self.assertEqual('Wazza in the Workshop',item['title'])
+        self.assertIn('source_provenance',item['metadata'])
+
+    def test_workflow_uses_persisted_review_and_paused_reason(self):
+        ident = self.asset()
+        self.cat.review(ident, {'title':'Ready','category':'nature'})
+        self.assertEqual(('file',ident),tuple(self.cat.workflow()['next_action'][k] for k in ('kind','asset')))
+        with self.cat.connect() as db:
+            db.execute('INSERT INTO jobs(id,kind,state,request,created,updated,error) VALUES(?,?,?,?,?,?,?)',
+                       ('paused-job','classify','paused','{}','1','1','GPU admission denied'))
+        file_asset(self.cat, ident, True)
+        self.assertEqual('cleanup',self.cat.workflow()['next_action']['kind'])
+        cleanup_inbox(self.cat, ident, True)
+        action = self.cat.workflow()['next_action']
+        self.assertEqual('paused',action['kind'])
+        self.assertEqual('GPU admission denied',action['reason'])
+
+    def test_dismissal_survives_registry_restart_and_reappears_on_change(self):
+        from irl import webapi
+        from operation_state import registry
+        ident = 'irl:11111111-1111-1111-1111-111111111111'
+        with self.cat.connect() as db:
+            db.execute('INSERT INTO jobs(id,kind,state,request,created,updated,error) VALUES(?,?,?,?,?,?,?)',
+                       (ident[4:],'classify','paused','{}','1','1','GPU unavailable'))
+        self.addCleanup(registry.forget, ident)
+        with patch.object(webapi, '_instance', (self.cat, None)):
+            registry.publish(ident,'irl','Classification','error','Paused')
+            rows = webapi.dispatch('GET','/irl/api/v1/operations')[2]['items']
+            token = next(r['ack_token'] for r in rows if r['id']==ident)
+            webapi.dispatch('POST','/irl/api/v1/acknowledge',{'id':ident,'token':token})
+            registry.forget(ident)
+            registry.publish(ident,'irl','Classification','warning','Paused')
+            rows = webapi.dispatch('GET','/irl/api/v1/operations')[2]['items']
+            self.assertFalse(any(r['id']==ident for r in rows))
+            with self.cat.connect() as db:
+                db.execute("UPDATE jobs SET updated='2' WHERE id=?",(ident[4:],))
+            rows = webapi.dispatch('GET','/irl/api/v1/operations')[2]['items']
+            self.assertTrue(any(r['id']==ident for r in rows))
