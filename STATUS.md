@@ -1,5 +1,10 @@
 # IRL and VRL implementation status
 
+## Approved filing workflow · 2026-12-28
+
+- Approved Inbox images prepare their destination on opening and offer filing after validation. AI suggestions remain optional and collapsed.
+- Deferred observation: the operator loaded Browse archive directly after waiting approximately two and a half minutes for Ariadne startup indicators to settle. A wider readiness dependency is unconfirmed and remains for separate investigation.
+
 ## Production operational acceptance · 2026-12-28
 
 - Three full-host cold starts rendered the production archive directly.
