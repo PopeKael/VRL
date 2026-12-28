@@ -38,3 +38,17 @@ Screenshots use an isolated preview. The dashboard uses simulated runtime status
 - The standalone browser preview on port 18798 uses the isolated catalogue for testing. It is separate from the production service on port 18791.
 - Metadata support is bounded and depends on what Pillow exposes. Arbitrary vendor sidecars are retained only when recognised as JSON, XMP or TXT. Search scans metadata in memory.
 - VRL is a trusted-loopback, single-user service. Video files and automated classification remain outside Phase 1.
+
+## Library operations refinement · 2026-12-28
+
+- Inbox entry queues incremental discovery while displaying indexed images.
+  Shared operation snapshots drive feedback and the Ariadne avatar adapter.
+- Standalone VRL uses the same operation interface and a local thumbnail cache.
+- A disposable catalogue discovered 887 real inbox images in 0.22–0.23 s.
+  Controlled cancellation, failure, worker restart and resumption passed.
+- Real classification was paused by Rust admission because the configured
+  vision model lacks a matching verified GPU residency profile.
+- Rust IPC accepted working, waiting, success, warning, error and idle events.
+  The native avatar window was unavailable for visual inspection.
+- The running production control plane was left untouched. A normal restart
+  is required to activate the installed source changes.

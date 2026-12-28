@@ -193,3 +193,17 @@ $("more").onclick = () => gallery(false);
     sourceMode(); await gallery();
   } catch (e) { $("status").textContent = e.message; }
 })();
+
+async function pollLibraryActivity(){
+  try {
+    const response=await fetch('api/v1/operations');
+    if(!response.ok) return;
+    const rows=await response.json(), now=Date.now()/1000;
+    document.getElementById('operation-status').textContent=rows
+      .filter(r=>['working','waiting','queued','warning','error'].includes(r.state)||now-(r.finished||0)<10)
+      .map(r=>r.title+' — '+r.stage+' · '+r.state+
+        (r.done==null?'':' · '+r.done+(r.total==null?'':' / '+r.total))+
+        ' · '+Math.max(0,Math.floor((r.finished||now)-r.started))+'s'+(r.message?' · '+r.message:'')).join(' | ');
+  } catch (_) { /* Standalone library remains usable if status is unavailable. */ }
+}
+pollLibraryActivity();setInterval(pollLibraryActivity,1500);

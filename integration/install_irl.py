@@ -75,8 +75,11 @@ def main():
         (target / name).write_text(content, encoding='utf-8')
     shutil.copytree(ROOT / 'irl', target / 'irl', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     shutil.copytree(ROOT / 'reference_viewer', target / 'reference_viewer', dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'README.md'))
     shutil.copyfile(ROOT / 'integration' / 'irl_bridge.py', target / 'irl_bridge.py')
+    shutil.copytree(ROOT / 'operation_state', target / 'operation_state', dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    shutil.copyfile(ROOT / 'integration' / 'library_activity.py', target / 'library_activity.py')
     print('IRL integration written to', target)
 
 

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .library import CATEGORIES, KINDS, ORIGINS, PURPOSES, MAX_BYTES, Conflict, Library, encode
 from reference_viewer import resource
+from operation_state import registry, operation
 
 WEB = Path(__file__).with_name("web")
 ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -79,6 +80,8 @@ def handler_for(library):
                               "categories": CATEGORIES, "kinds": KINDS,
                               "origins": ORIGINS, "purposes": PURPOSES,
                               "roots": list(library.roots), "max_bytes": MAX_BYTES}
+                elif method == "GET" and path == "/api/v1/operations":
+                    result = registry.snapshot("vrl")
                 elif method == "GET" and path == "/api/v1/assets":
                     get = lambda key, default="": query.get(key, [default])[0]
                     approval = get("approved")
@@ -94,10 +97,12 @@ def handler_for(library):
                             data = base64.b64decode(body["data"], validate=True)
                         except (binascii.Error, TypeError) as exc:
                             raise ValueError("Invalid base64 image.") from exc
-                    if path.endswith("/inspect"):
-                        self.reply(200, library.inspect(body, data))
-                    else:
-                        self.reply(201, library.register(body, data))
+                    with operation('vrl', 'Image inspection' if path.endswith('/inspect') else 'Image registration',
+                                   'Verifying image contents' if path.endswith('/inspect') else 'Registering and indexing'):
+                        if path.endswith("/inspect"):
+                            self.reply(200, library.inspect(body, data))
+                        else:
+                            self.reply(201, library.register(body, data))
                     return
                 elif (m := re.fullmatch(rf"/api/v1/assets/({ID})(?:/(content|thumbnail|history))?", path)):
                     ident, part = m.groups()
@@ -106,7 +111,8 @@ def handler_for(library):
                         self.reply(200, data, item["mime"])
                         return
                     if method == "GET" and part == "thumbnail":
-                        self.reply(200, library.thumbnail(ident), "image/jpeg")
+                        data = library.thumbnail(ident)
+                        self.reply(200, data, "image/jpeg")
                         return
                     if method == "GET" and part == "history":
                         result = library.history(ident)

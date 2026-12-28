@@ -6,12 +6,16 @@ import base64
 import binascii
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
 import uuid
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from operation_state import BatchActivity
 from . import metadata
+
+_thumbnails = BatchActivity('vrl', 'VRL thumbnails', 'Generating thumbnails')
 
 CATEGORIES = ("characters", "environments", "objects", "costumes", "poses", "visual styles")
 KINDS = ("photograph", "generated", "production")
@@ -254,13 +258,30 @@ class Library:
         return item, data
 
     def thumbnail(self, ident):
-        _, data = self.content(ident)
-        with Image.open(io.BytesIO(data)) as im:
-            im = ImageOps.exif_transpose(im)
-            im.thumbnail((360, 260))
-            out = io.BytesIO()
-            im.convert("RGB").save(out, format="JPEG", quality=82)
-            return out.getvalue()
+        item = self.asset(ident)
+        path = self.source_path(item["root"], item["relative_path"])
+        stat = path.stat()
+        key = hashlib.sha256(f'{item["sha256"]}:{stat.st_size}:{stat.st_mtime_ns}:360-v1'.encode()).hexdigest()
+        cache = self.data / "thumbnails"
+        cache.mkdir(exist_ok=True)
+        destination = cache / (key + ".jpg")
+        if destination.is_file():
+            return destination.read_bytes()
+        with _thumbnails.work():
+            _, data = self.content(ident)
+            with Image.open(io.BytesIO(data)) as im:
+                im = ImageOps.exif_transpose(im)
+                im.thumbnail((360, 260))
+                out = io.BytesIO()
+                im.convert("RGB").save(out, format="JPEG", quality=82)
+                preview = out.getvalue()
+            temporary = cache / (str(uuid.uuid4()) + ".tmp")
+            try:
+                temporary.write_bytes(preview)
+                os.replace(temporary, destination)
+            finally:
+                temporary.unlink(missing_ok=True)
+            return preview
 
     def assets(self, query="", kind="", approved=None, category="", offset=0, limit=60, origin="", purpose=""):
         with self.connect() as db:

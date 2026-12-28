@@ -19,4 +19,4 @@ irl = ["web/*"]
 reference_viewer = ["web/*"]
 
 [tool.setuptools.packages.find]
-include = ["vrl*", "irl*", "reference_viewer*"]
+include = ["vrl*", "irl*", "reference_viewer*", "operation_state*"]

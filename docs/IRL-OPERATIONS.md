@@ -115,3 +115,30 @@ For rollback, stop the control plane and restore the pre-upgrade backup into
 a separate data directory with the previous source revision.
 
 The Ariadne-authenticated interface uses `/irl/api/v1/`. GET endpoints include `info`, `assets` with `q`, `root`, `status`, `category`, `offset` and `limit`, `assets/<id>`, `assets/<id>/thumbnail`, `assets/<id>/content`, `jobs` and `jobs/<id>`. POST endpoints include `assets/<id>/review`, `assets/<id>/undo-review`, `assets/<id>/import`, `jobs` and `jobs/<id>/{pause,resume,cancel,retry}`. Writes require a trusted origin and JSON. Job kinds are `inventory`, `scan`, `classify`, `file` and `cleanup`. Filing and cleanup require the corresponding configuration flags. Search returns `items` and `total`.
+
+## Library activity
+
+Entering the Inbox displays the local catalogue immediately and queues a
+deduplicated inventory of the inbox. Inventory reads directory facts only.
+Verification, classification, filing and cleanup remain explicit actions.
+The gallery refreshes as inventory commits and displays the indexed inbox count.
+
+GET `/irl/api/v1/operations` returns the shared operation snapshots and inbox
+count. Standalone VRL exposes `/api/v1/operations`. The shared
+`operation_state` package describes stages and progress without depending on
+either library. Ariadne's presentation adapter maps snapshots to the existing
+Rust avatar states. Active work takes precedence over terminal feedback.
+Home, Vault and media activity retain their existing priority. The host observes
+an already-running loopback VRL without starting it.
+
+Jobs remain durable in the catalogue. Interrupted work is paused on restart
+and requires explicit resumption. Live progress snapshots are process-local.
+Warnings and failures remain visible in IRL until dismissed. The operation
+adapter requires a normal Ariadne restart to activate installed source changes.
+
+Run a read-only source check with a disposable catalogue using
+`python scripts/verify_library_activity.py --inbox D:/Downloads/Images --exercise-recovery`.
+Add `--real-classification D:/Downloads/Ariadne/control-plane` to request one
+real classification through the existing Rust admission guard. This can be
+refused when the model lacks a verified residency profile. The check does not
+calibrate models or alter original images.
