@@ -70,6 +70,8 @@ async function request(path, body, timeout=body===undefined?15000:30000){
  const options={signal:AbortSignal.timeout(timeout)};
  if(body!==undefined)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const r=await fetch(api+path,options);
+ if(!r.headers.get('content-type')?.toLowerCase().includes('application/json'))
+  throw Error('Ariadne returned a non-JSON response (HTTP '+r.status+'). Please retry.');
  const data=await r.json(); if(!r.ok) throw Error(data.error||r.statusText); return data;
 }
 function safe(fn){return (...args)=>Promise.resolve().then(()=>fn(...args)).catch(e=>notice(e.message));}
@@ -835,12 +837,26 @@ function updatePreparedBatchActions(){
  $('batch-file').disabled=batchLoading||analysisActive||submittingAnalysis||filingActive||(view==='inbox'&&!pageReady)||!info.filing||!ready.length||!batchAuthorization;
  $('batch-file').textContent='Approve and file selected ('+ready.length+')';
 }
+async function prepareBatch(id,generation){
+ const run=await request('batches/'+id+'/prepare-start',{});
+ while(generation===batchGeneration){
+  const state=await request('batches/'+id+'/preparations/'+run.id);
+  if(generation!==batchGeneration)return null;
+  if(state.state==='completed')return {data:state.data,prepared:state.prepared};
+  if(state.state==='failed')throw Error(state.error||'Filing preview failed.');
+  $('batch-status').textContent=(state.phase==='metadata'?'Reading saved metadata':'Checking filing destinations')+
+   ' · '+state.done+' / '+state.total+'…';
+  await new Promise(resolve=>setTimeout(resolve,1000));
+ }
+ return null;
+}
 async function loadBatch(id){
  const generation=++batchGeneration;batchData=null;batchPlans=new Map();batchAuthorization=null;batchLoading=true;
  $('batch-result-actions').hidden=true;$('batch-continue').hidden=true;$('batch-cards').replaceChildren();
  $('batch-status').textContent='Loading saved analysis…';
  try{
-  const data=await request('batches/'+id);if(generation!==batchGeneration)return;
+  const preview=await prepareBatch(id,generation);if(!preview||generation!==batchGeneration)return;
+  const {data,prepared}=preview;
   batchData=data;$('batch-result-actions').hidden=false;
   const groups={ready:[],concerns:[],blocked:[],excluded:[]};
   for(const item of data.items){
@@ -879,8 +895,6 @@ async function loadBatch(id){
    }
    $('batch-cards').append(section);
   }
-  const prepared=await request('batches/'+id+'/prepare',{},180000);
-  if(generation!==batchGeneration)return;
   batchAuthorization=prepared.authorization;
   let failed=0;
   for(const {item,dest} of destinations.values()){
@@ -891,7 +905,10 @@ async function loadBatch(id){
   const ready=batchPlans.size;
   $('batch-status').textContent=data.items.length+' selected · '+ready+' validated · '+failed+' destination failures · '+
    data.items.filter(x=>x.deferred||x.filed||x.blocking.length).length+' excluded. No files submitted.';
- }catch(e){$('batch-status').textContent='Could not load batch: '+e.message;}
+ }catch(e){if(generation===batchGeneration){
+  $('batch-status').textContent='Could not prepare batch: '+e.message+' ';
+  const retry=el('button','Retry preparation');retry.onclick=()=>loadBatch(id);$('batch-status').append(retry);
+ }}
  finally{if(generation===batchGeneration){batchLoading=false;updatePreparedBatchActions();}}
 }
 async function initBatches(){

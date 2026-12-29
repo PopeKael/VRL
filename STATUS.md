@@ -1,5 +1,10 @@
 # IRL and VRL implementation status
 
+## Batch preview recovery · 2026-12-29
+
+Slow filing previews now use short polling requests with progress and retry.
+See [the investigation and rollback](docs/IRL-BATCH-PREVIEW-2026-12-29.md).
+
 ## Approved filing workflow · 2026-12-28
 
 - Approved Inbox images prepare their destination on opening and offer filing after validation. AI suggestions remain optional and collapsed.
