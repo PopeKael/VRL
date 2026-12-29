@@ -15,6 +15,14 @@ The final assisted IRL production test in Ariadne analysed and filed **160/160 i
 
 Read the [development retrospective and production acceptance](docs/DEVELOPMENT-RETROSPECTIVE-2026-12-29.md), [operating guide](docs/IRL-OPERATIONS.md), and [current status](STATUS.md).
 
+The character reference system extends VRL identities with structured profiles,
+configurable reference templates and a default 15-slot pack. The Characters
+gallery shows approved masters and completion counts. Operators review and
+approve independent copies before selecting a master or assigning references.
+See [character profiles](docs/CHARACTER-PROFILES.md) and the
+[development record](docs/DEVELOPMENT-CHARACTER-REFERENCE-2026-12-29.md).
+Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
 ## Install and run
 
 From this checkout in PowerShell
@@ -44,9 +52,13 @@ Use `-Data`, `-Config`, `-Python` or `-Port` with the start script to override d
 
 1. Register an asset. Link an existing file using a configured root and relative path, or upload a managed copy.
 2. Inspect the image, review the extracted facts and editable suggestions, then register it. Approval can be set during review.
-3. Open its gallery card to edit metadata or approval.
+3. Open its gallery card to edit metadata or approval. Failed saves retain a
+   browser-tab draft and report the HTTP status and request reference.
 4. Create a reference identity with a category, or group the asset with an existing identity. An approved version can be designated master.
 5. Add further versions by opening another asset and grouping it with the same reference.
+6. Open **Characters** to manage a profile, its source references, master and
+   template slots. Transfer from IRL when provenance is required, or import a
+   new VRL copy directly.
 
 Linked files are never moved or rewritten. Uploaded files are copied into the catalogue's managed storage. Identical file bytes are detected by SHA-256. JPEG, PNG and WebP images up to 24 MiB and 40 megapixels are supported.
 

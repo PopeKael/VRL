@@ -100,6 +100,36 @@ def _profile_data(fields, previous=None):
 
 
 class CharacterProfiles:
+    @staticmethod
+    def character_identity_matches(db, name):
+        # Python casefold also handles names beyond SQLite's ASCII lower().
+        return [r['id'] for r in db.execute("SELECT id,name FROM refs WHERE category='characters'")
+                if r['name'].strip().casefold() == name.strip().casefold()]
+
+    def ensure_character_profile(self, db, ident):
+        # Both image review and the character editor use the reference ID as
+        # the profile ID. Adoption leaves versions, master and provenance intact.
+        if db.execute('SELECT 1 FROM character_profiles WHERE ref_id=?',(ident,)).fetchone():
+            return False
+        ref = db.execute('SELECT name,category FROM refs WHERE id=?',(ident,)).fetchone()
+        if not ref or ref['category'] != 'characters':
+            raise ValueError('Choose a character reference identity.')
+        data = _profile_data({})
+        db.execute('INSERT INTO character_profiles VALUES(?,?,?)',(ident,DEFAULT_TEMPLATE,_json(data)))
+        # The reference save records this creation in its own audit event.
+        return True
+
+    def preserve_linked_character_source(self, db, aid):
+        # Keep the original file and its location in history while making a
+        # verified independent copy for character use.
+        item, data = self.content(aid)
+        if item['root'] is not None:
+            ext = {'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp'}[item['mime']]
+            relative = self.store_managed(data,item['sha256'],ext)
+            self.event(db,'asset',aid,'linked_source_preserved',dict(root=item['root'],path=item['relative_path']))
+            db.execute('UPDATE assets SET root=NULL,relative_path=? WHERE id=?',(relative,aid))
+        return item
+
     def init_characters(self):
         with self.connect() as db:
             db.executescript(SCHEMA)
@@ -175,29 +205,43 @@ class CharacterProfiles:
         template = _key(fields.get('template_id',DEFAULT_TEMPLATE))
         data = _profile_data(fields)
         existing = fields.get('reference_id')
-        ident = existing or uid()
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             if not db.execute('SELECT 1 FROM character_templates WHERE id=?',(template,)).fetchone():
                 raise ValueError('Unknown character template.')
-            if db.execute('''SELECT 1 FROM character_profiles p JOIN refs r ON r.id=p.ref_id
-                             WHERE lower(r.name)=lower(?)''',(name,)).fetchone():
-                raise ValueError('A character with this name already exists.')
-            # Adopt an existing identity explicitly so its versions and history survive.
+            matches = self.character_identity_matches(db, name)
+            if len(matches) > 1 or (existing and any(i != existing for i in matches)):
+                raise ValueError('Multiple character identities match this name. Review the existing identities first.')
+            existing = existing or (matches[0] if matches else None)
+            ident = existing or uid()
+            profile = None
             if existing:
                 ref = db.execute('SELECT * FROM refs WHERE id=?',(existing,)).fetchone()
-                if not ref or ref['category'] != 'characters' or db.execute(
-                        'SELECT 1 FROM character_profiles WHERE ref_id=?',(existing,)).fetchone():
-                    raise ValueError('Choose an existing unstructured character reference.')
-                if ref['master_id'] and not db.execute('''SELECT 1 FROM assets WHERE id=?
-                        AND approved=1 AND root IS NULL''',(ref['master_id'],)).fetchone():
-                    raise ValueError('Existing master must be approved and independently managed.')
-                data['aliases'] = list(dict.fromkeys([*(data.get('aliases') or []), ref['name']]))
-                db.execute('UPDATE refs SET name=? WHERE id=?',(name,ident))
+                if not ref or ref['category'] != 'characters':
+                    raise ValueError('Choose an existing character reference.')
+                profile = db.execute('SELECT * FROM character_profiles WHERE ref_id=?',(existing,)).fetchone()
+                if profile:
+                    # Retrying creation must not reset an existing profile. An
+                    # explicit adoption with a new name retains the old alias.
+                    if fields.get('reference_id') and ref['name'] != name:
+                        updated = _profile_data(fields, json.loads(profile['data']))
+                        updated['aliases'] = list(dict.fromkeys([*(updated.get('aliases') or []), ref['name']]))
+                        db.execute('UPDATE refs SET name=? WHERE id=?',(name,ident))
+                        db.execute('UPDATE character_profiles SET data=? WHERE ref_id=?',(_json(updated),ident))
+                        self.event(db,'character',ident,'updated',dict(name=name,data=updated))
+                elif ref['master_id']:
+                    if not db.execute('SELECT 1 FROM assets WHERE id=? AND approved=1', (ref['master_id'],)).fetchone():
+                        raise ValueError('Existing master must be approved.')
+                    self.preserve_linked_character_source(db, ref['master_id'])
+                if not profile:
+                    if ref['name'] != name:
+                        data['aliases'] = list(dict.fromkeys([*(data.get('aliases') or []), ref['name']]))
+                    db.execute('UPDATE refs SET name=? WHERE id=?',(name,ident))
             else:
                 db.execute('INSERT INTO refs VALUES(?,?,?,?,?,?,?)',(ident,name,'characters','','[]',None,_now()))
-            db.execute('INSERT INTO character_profiles VALUES(?,?,?)',(ident,template,_json(data)))
-            self.event(db,'character',ident,'created',dict(name=name,template_id=template,data=data))
+            if not profile:
+                db.execute('INSERT INTO character_profiles VALUES(?,?,?)',(ident,template,_json(data)))
+                self.event(db,'character',ident,'created',dict(name=name,template_id=template,data=data))
         return self.character(ident)
 
     def update_character(self, ident, fields):
@@ -208,8 +252,7 @@ class CharacterProfiles:
             if not row: raise KeyError('Character not found.')
             name = _text(fields.get('name',row['name']),200)
             if not name: raise ValueError('Character name is required.')
-            if db.execute('''SELECT 1 FROM character_profiles p JOIN refs r ON r.id=p.ref_id
-                             WHERE lower(r.name)=lower(?) AND r.id<>?''',(name,ident)).fetchone():
+            if any(i != ident for i in self.character_identity_matches(db, name)):
                 raise ValueError('A character with this name already exists.')
             template = _key(fields.get('template_id',row['template_id']))
             t = db.execute('SELECT slots FROM character_templates WHERE id=?',(template,)).fetchone()
@@ -242,16 +285,11 @@ class CharacterProfiles:
 
     def add_character_source(self, ident, aid):
         # Copy linked originals before association. Never modify or remove the source.
-        item, data = self.content(aid)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             if not db.execute('SELECT 1 FROM character_profiles WHERE ref_id=?',(ident,)).fetchone():
                 raise KeyError('Character not found.')
-            if item['root'] is not None:
-                ext = {'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp'}[item['mime']]
-                relative = self.store_managed(data,item['sha256'],ext)
-                self.event(db,'asset',aid,'linked_source_preserved',dict(root=item['root'],path=item['relative_path']))
-                db.execute('UPDATE assets SET root=NULL,relative_path=? WHERE id=?',(relative,aid))
+            item = self.preserve_linked_character_source(db, aid)
             n = db.execute('SELECT coalesce(max(ordinal),0)+1 FROM versions WHERE ref_id=?',(ident,)).fetchone()[0]
             db.execute('INSERT OR IGNORE INTO versions VALUES(?,?,?,?)',(ident,aid,n,_now()))
             self.event(db,'character',ident,'source_added',dict(asset_id=aid,sha256=item['sha256']))

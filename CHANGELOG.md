@@ -1,0 +1,21 @@
+# Changelog
+
+## Unreleased
+
+### 29 December 2026
+
+- Added structured character profiles, configurable reference templates and a
+  default 15-slot pack with reusable monochrome SVG guides. Added a compact
+  master-thumbnail gallery with completion counts and conditional navigation.
+- Clarified source attachment, direct import, reuse approval and separate master
+  confirmation. Character and template editors use readable fields and retain
+  original images, provenance and stable slot identities.
+- Image review now creates or adopts the same character profile as the
+  character editor. Saved identities open directly without duplicate records.
+- Improved IRL pagination, lifecycle and origin presentation, metadata-only
+  enrichment, transfer confirmation and pending-batch recovery feedback.
+- Fixed VRL metadata and reference saves through the Ariadne HTTPS gateway.
+  Added correlated diagnostics, actionable errors and browser-tab draft recovery.
+
+See the [development record](docs/DEVELOPMENT-CHARACTER-REFERENCE-2026-12-29.md)
+and [save investigation](docs/VRL-SAVE-HTTP.md) for verification and limits.

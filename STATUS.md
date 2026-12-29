@@ -1,5 +1,17 @@
 # IRL and VRL implementation status
 
+## Character references and operator corrections · 2026-12-29
+
+- Structured character profiles, configurable templates and 15 illustrated slots
+  are available. The compact character gallery shows approved masters and counts.
+- IRL pagination, human-readable lifecycle and provenance presentation,
+  metadata-only enrichment and transfer confirmation are implemented. The
+  pending-batch recovery and validation workflow remains operator-controlled.
+- VRL metadata saves now pass PATCH through Ariadne's HTTPS gateway. Drafts are
+  retained on failure and request diagnostics are correlated across services.
+- See the [development record](docs/DEVELOPMENT-CHARACTER-REFERENCE-2026-12-29.md)
+  and [save diagnostics](docs/VRL-SAVE-HTTP.md). Unattended processing remains disabled.
+
 ## Pending Inbox filing · 2026-12-29
 
 - The Inbox recovers pending saved analysis and prepares filing destinations

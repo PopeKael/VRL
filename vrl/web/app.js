@@ -135,6 +135,7 @@ async function detail(id, {character = false} = {}) {
     if(linked)$("existing").value=linked.id;
     $("ref-name").value = current.title; showIdentity();
     $("detail-identity").hidden = character;
+    $("open-character").hidden = true;
     const master = refs.some(r => r.master_id === current.id);
     $("edit-approved").disabled = master;
     $("edit-approval-hint").textContent = master ? "This image is a master. Change or clear its master selection before revoking approval." :
@@ -190,8 +191,13 @@ $("link-ref").onclick = async () => {
     else if(refs.find(r=>r.id===rid)?.master_id===current.id)body.master_id=null;
     const saved=await api("references" + (rid ? "/" + rid : ""), rid ? "PATCH" : "POST", body);
     refs=await api("references");
-    if(!rid)$("existing").add(new Option(saved.name+" · "+human(saved.category),saved.id));
+    // A new name may resolve to an existing character identity.
+    if(!rid && !Array.from($("existing").options).some(option => option.value === saved.id))
+      $("existing").add(new Option(saved.name+" · "+human(saved.category),saved.id));
     $("existing").value=saved.id;$("new-ref").hidden=true;showIdentity();
+    // The reference ID is also the persistent character profile ID.
+    $("open-character").hidden = saved.category !== "characters";
+    if (saved.category === "characters") $("open-character").href = "?character=" + encodeURIComponent(saved.id);
     $("detail-status").textContent = "Reference saved.";
     await gallery();
   } catch (e) { $("detail-status").textContent = e.message; }

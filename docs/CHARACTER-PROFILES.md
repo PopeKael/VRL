@@ -7,6 +7,12 @@ Its old name becomes an alias and its versions remain linked. A master is select
 separately from approved, independently managed versions. Removing approval from
 a master is blocked until the master changes.
 
+Saving a reference in the Characters category from image review creates the
+default profile immediately. The saved reference and profile share an ID.
+The **Open character profile** action opens that record for later editing.
+Creating a character by an existing name adopts the same identity, and repeated
+creation preserves its sources and master. Ambiguous names require operator review.
+
 ## Storage and validation
 
 The catalogue adds character profiles, templates and slot assignments in separate

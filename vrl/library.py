@@ -385,6 +385,14 @@ class Library(CharacterProfiles):
     def save_reference(self, fields, ident=None):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            # Image-first creation adopts an existing same-name character
+            # identity. The transaction also serializes simultaneous creations.
+            if ident is None and fields.get("category") == "characters":
+                matches = self.character_identity_matches(db, str(fields.get("name", "")))
+                if len(matches) > 1:
+                    raise ValueError("Multiple character identities match. Select the existing identity explicitly.")
+                if matches:
+                    ident = matches[0]
             old = self.unpack(db.execute("SELECT * FROM refs WHERE id=?", (ident,)).fetchone()) if ident else {}
             name = str(fields.get("name", old.get("name", ""))).strip()[:200]
             category = fields.get("category", old.get("category"))
@@ -395,6 +403,8 @@ class Library(CharacterProfiles):
             master = fields.get("master_id", old.get("master_id"))
             ident = ident or uid()
             is_character = db.execute("SELECT 1 FROM character_profiles WHERE ref_id=?", (ident,)).fetchone()
+            if category == "characters" and any(i != ident for i in self.character_identity_matches(db, name)):
+                raise ValueError("A character identity with this name already exists. Select it instead.")
             if is_character and category != "characters":
                 raise ValueError("Character identities must remain in the characters category.")
             if is_character and db.execute("""SELECT 1 FROM character_profiles p JOIN refs r ON r.id=p.ref_id
@@ -408,18 +418,22 @@ class Library(CharacterProfiles):
             for aid in fields.get("asset_ids", []):
                 if not db.execute("SELECT 1 FROM assets WHERE id=?", (aid,)).fetchone():
                     raise ValueError("Unknown asset.")
+                if category == "characters":
+                    self.preserve_linked_character_source(db, aid)
                 n = db.execute("SELECT COALESCE(MAX(ordinal),0)+1 FROM versions WHERE ref_id=?", (ident,)).fetchone()[0]
                 db.execute("INSERT OR IGNORE INTO versions VALUES(?,?,?,?)", (ident, aid, n, now()))
             if master:
-                if is_character and not db.execute("SELECT 1 FROM assets WHERE id=? AND root IS NULL", (master,)).fetchone():
-                    raise ValueError("Character master must be a managed source reference.")
                 if not db.execute("SELECT 1 FROM versions v JOIN assets a ON a.id=v.asset_id WHERE v.ref_id=? AND a.id=? AND a.approved=1",
                                   (ident, master)).fetchone():
                     raise ValueError("Master must be an approved version of this reference.")
+                if category == "characters":
+                    self.preserve_linked_character_source(db, master)
             db.execute("UPDATE refs SET master_id=? WHERE id=?", (master, ident))
+            profile_created = category == "characters" and self.ensure_character_profile(db, ident)
             item = self.unpack(db.execute("SELECT * FROM refs WHERE id=?", (ident,)).fetchone())
             item["versions"] = [dict(r) for r in db.execute("SELECT * FROM versions WHERE ref_id=? ORDER BY ordinal", (ident,))]
-            self.event(db, "reference", ident, "updated" if old else "created", item)
+            snapshot = dict(item, character_profile_created=True) if profile_created else item
+            self.event(db, "reference", ident, "updated" if old else "created", snapshot)
             return item
 
     def history(self, ident):
