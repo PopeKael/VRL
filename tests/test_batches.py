@@ -4,7 +4,6 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
-from urllib.parse import quote
 
 from PIL import Image
 from irl import batches, webapi
@@ -94,12 +93,14 @@ class BatchTests(unittest.TestCase):
         jobs = Jobs(self.cat, allow_writes=True)
         self.addCleanup(jobs.close)
         with patch.object(webapi, '_instance', (self.cat,jobs)):
+            _, _, prepared = webapi.dispatch('POST',f'/irl/api/v1/batches/{job}/prepare',{})
+            self.assertFalse(prepared['errors'])
             entries, reserved = [], []
             for ident in sorted(self.ids):
-                _, _, plan = webapi.dispatch('GET',f'/irl/api/v1/batches/{job}/plan/{ident}?avoid=' +
-                                            quote(json.dumps(reserved)))
+                plan = prepared['plans'][ident]
                 reserved.append(plan['relative'])
                 entries.append(dict(id=ident,token=plan['token'],acknowledged=True,destination=plan['relative']))
+            self.assertEqual(len(reserved),len(set(reserved)))
             _, _, result = webapi.dispatch('POST',f'/irl/api/v1/batches/{job}/approve-and-file',{'entries':entries})
             deadline = time.monotonic()+10
             while time.monotonic()<deadline:
@@ -109,6 +110,16 @@ class BatchTests(unittest.TestCase):
             self.assertEqual('completed',state)
             self.assertTrue(all(batches.describe(self.cat,i)['filed'] for i in self.ids))
             self.assertTrue(all((self.archive / p).is_file() for p in reserved))
+
+    def test_selection_state_uses_saved_analysis_and_preserves_explicit_membership(self):
+        self.analysed()
+        rows = batches.selection_state(self.cat,self.ids[:2])
+        self.assertEqual(set(self.ids[:2]),{r['id'] for r in rows})
+        self.assertTrue(all(r['workflow']=='review' and r['display_title']=='Workshop Tools' for r in rows))
+        self.cat.review(self.ids[0],{'title':'Approved Tool Shelf','category':'technology',
+                                     'description':'A shelf of workshop tools.','tags':['tools']})
+        row = batches.selection_state(self.cat,[self.ids[0]])[0]
+        self.assertEqual(('filing','Approved Tool Shelf'),(row['workflow'],row['display_title']))
 
 
 if __name__ == '__main__': unittest.main()

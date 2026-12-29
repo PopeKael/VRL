@@ -10,6 +10,17 @@ from irl.filing_policy import archive_filename, validate_filename
 
 
 class ArchiveNamingTests(unittest.TestCase):
+    def test_ariadne_state_identifiers_survive_saved_suggestions(self):
+        from irl.batches import candidate
+        from irl.filing_policy import archive_filename
+        from datetime import date
+        item = {'title':'ariadne_error_cromakey','path':'ariadne_error_cromakey.png','status':'needs_review',
+                'category':'','description':'','tags':[],'details':{}}
+        fields = candidate(item, {'short_name':'Fantasy Character','category':'people'})
+        self.assertEqual('Ariadne Error Cromakey',fields['title'])
+        self.assertEqual('2026-12-20-ariadne-error-cromakey.png',
+                         archive_filename(dict(item,**fields),date(2026,12,20),'.png'))
+
     def test_generated_names_use_saved_semantics_and_preserve_extension(self):
         item = {'title':'ariadne-image-20261220T050522761865Z-97bf05a0_2026-12-21_21-21-43',
                 'suggestion':{'short_name':'Automated Manufacturing Facility'}}
