@@ -3,6 +3,120 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visual Reference Library</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reference-viewer.css"></head>
 <body>
+<!-- Reusable monochrome reference artwork. Symbols share a neutral anatomical
+     model. Left and right always refer to the direction on the screen. -->
+<svg xmlns="http://www.w3.org/2000/svg" class="character-guide-sprite" aria-hidden="true">
+<defs>
+  <!-- Portrait structure, with expression marks supplied by the slot symbols. -->
+  <symbol id="cg-front-structure" viewBox="0 0 160 200">
+    <path class="cg-body" d="M13 200c3-23 13-35 39-43l11-7 1-23h32l1 23 12 7c25 8 35 20 38 43Z"/>
+    <path class="cg-line" d="M52 157l28 20 29-20M64 143l16 14 17-14M29 190l13-18m89 18-13-18"/>
+    <path class="cg-body" d="M41 69c-13-8-17 2-12 16 3 10 8 15 15 13m75-29c13-8 17 2 12 16-3 10-8 15-15 13"/>
+    <path class="cg-face" d="M40 62c0-28 15-43 40-43s40 15 40 43l-3 34c-2 19-12 33-27 43-6 4-14 4-20 0-15-10-25-24-27-43Z"/>
+    <path class="cg-body" d="M39 74c-7-12-8-30 0-43 9-16 25-24 43-23 23 0 39 14 43 32 3 12 1 24-5 34l-5-23c-14-2-27-10-34-20-8 14-22 23-38 25Z"/>
+    <path class="cg-line" d="M35 80q5 0 7 10m83-10q-5 0-7 10M78 79l-4 17 7 3 6-3"/>
+  </symbol>
+  <symbol id="cg-neutral-marks" viewBox="0 0 160 200">
+    <path class="cg-line" d="M49 67q11-6 23-1m16 0q12-5 23 1M50 77q10-7 21 0-10 5-21 0Zm39 0q11-7 21 0-10 5-21 0ZM67 114q13-4 26 0"/>
+    <path class="cg-ink" d="M60 74a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm40 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+  </symbol>
+  <!-- A three-quarter face retains both eyes, with a narrower far eye. -->
+  <symbol id="cg-quarter-structure" viewBox="0 0 160 200">
+    <path class="cg-body" d="M12 200c3-22 16-35 40-43l18-8 2-22 29-6 1 28 14 9c22 8 32 23 35 42Z"/>
+    <path class="cg-line" d="M51 158l29 20 35-20M73 143l12 13 17-12M28 190l14-18m92 18-12-18"/>
+    <path class="cg-face" d="M48 53c4-26 24-38 47-34 25 4 36 24 31 51l-7 32c-5 17-18 32-35 39-10 4-20 0-25-9l-8-18-2-12-9-5q-3-3 1-8l8-15Z"/>
+    <path class="cg-body" d="M46 71c-7-13-5-34 6-47C66 9 89 6 109 15c19 8 28 25 24 45-2 13-9 24-15 34l-7-26c-18-3-31-11-39-23-4 12-14 20-26 26Z"/>
+    <path class="cg-face" d="M107 75c9-10 17-5 14 7-2 10-9 17-16 15Z"/>
+    <path class="cg-line" d="M113 80q5-4 5 1l-5 8M64 72l-8 21 7 4m9 17q10-3 19-1"/>
+  </symbol>
+  <symbol id="cg-quarter-marks" viewBox="0 0 160 200">
+    <path class="cg-line" d="M48 68q7-5 14-2m12-1q11-6 22 0M48 77q6-5 12-1-6 4-12 1Zm25-1q10-7 20 0-10 6-20 0Z"/>
+    <path class="cg-ink" d="M54 74a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm28-1a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+  </symbol>
+  <!-- True profile has one visible eye, a nose bridge and a distinct chin. -->
+  <symbol id="cg-profile" viewBox="0 0 160 200">
+    <path class="cg-body" d="M13 200c4-24 17-36 42-44l22-9 1-24 29-8-2 32 15 11c19 9 27 23 30 42Z"/>
+    <path class="cg-line" d="M55 156l28 21 36-19M79 142l12 13 14-12M31 190l12-18m91 18-12-17"/>
+    <path class="cg-face" d="M57 49c7-25 27-36 50-29 22 7 32 27 25 52-3 12-12 22-18 33-7 13-18 25-35 30-10 2-16-3-18-12l-3-9-6-4 3-7-4-4-10-3q-5-2 0-8l12-17Z"/>
+    <path class="cg-body" d="M52 68c-10-13-9-32 2-45C68 8 90 5 110 14c21 9 31 28 26 50-4 18-15 32-28 45l-4-28c-12-8-20-21-24-34-5 10-15 17-28 21Z"/>
+    <path class="cg-face" d="M98 76c8-11 19-8 18 4-1 11-9 19-17 19Z"/>
+    <path class="cg-line" d="M103 81q8-7 9 0l-7 9M52 67q8-5 16 0m-17 9q7-5 15 0-8 5-15 0Zm4 30 12 2"/>
+    <path class="cg-ink" d="M57 73a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+  </symbol>
+  <symbol id="cg-face-front" viewBox="0 0 160 200">
+    <use href="#cg-front-structure" width="160" height="200"/><use href="#cg-neutral-marks" width="160" height="200"/>
+  </symbol>
+  <symbol id="cg-face-left45" viewBox="0 0 160 200">
+    <use href="#cg-quarter-structure" width="160" height="200"/><use href="#cg-quarter-marks" width="160" height="200"/>
+  </symbol>
+  <symbol id="cg-face-right45" viewBox="0 0 160 200">
+    <use href="#cg-face-left45" width="160" height="200" transform="translate(160 0) scale(-1 1)"/>
+  </symbol>
+  <symbol id="cg-face-left" viewBox="0 0 160 200"><use href="#cg-profile" width="160" height="200"/></symbol>
+  <symbol id="cg-face-right" viewBox="0 0 160 200">
+    <use href="#cg-profile" width="160" height="200" transform="translate(160 0) scale(-1 1)"/>
+  </symbol>
+  <!-- Expressions use the same head and camera as the front portrait. -->
+  <symbol id="cg-expression-smile" viewBox="0 0 160 200">
+    <use href="#cg-front-structure" width="160" height="200"/>
+    <path class="cg-line" d="M49 66q11-6 23-1m16 0q12-5 23 1M49 79q11-9 23 0m16 0q12-9 23 0M65 109q15 8 30 0-4 17-15 17t-15-17Zm1 3q14 5 28 0"/>
+  </symbol>
+  <symbol id="cg-expression-serious" viewBox="0 0 160 200">
+    <use href="#cg-front-structure" width="160" height="200"/>
+    <path class="cg-line" d="M49 63l23 6m16 0 23-6M50 78q10-5 21 0-10 4-21 0Zm39 0q11-5 21 0-10 4-21 0ZM67 115q13-2 26 0"/>
+    <path class="cg-ink" d="M60 75a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm40 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+  </symbol>
+  <symbol id="cg-expression-surprised" viewBox="0 0 160 200">
+    <use href="#cg-front-structure" width="160" height="200"/>
+    <path class="cg-line" d="M49 62q11-9 23-3m16 0q12-6 23 3M49 78q10-12 22 0-10 11-22 0Zm40 0q12-12 22 0-12 11-22 0ZM80 107c-8 0-11 6-10 13s5 12 10 12 10-5 10-12-2-13-10-13Z"/>
+    <path class="cg-ink" d="M60 74a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm40 0a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>
+  </symbol>
+  <symbol id="cg-expression-singing" viewBox="0 0 160 200">
+    <use href="#cg-front-structure" width="160" height="200"/>
+    <path class="cg-line" d="M49 67q11-6 23-2m16 0q12-4 23 2M49 78q11-7 22 0m18 0q11-7 22 0M72 108q8-5 16 0l4 12q-4 10-12 10t-12-10Z"/>
+    <path class="cg-ink" d="M72 115q8-4 16 0l1 6q-5 6-9 6t-9-6Z"/>
+  </symbol>
+  <!-- Half-body framing includes shoulders, elbows, hands and the waist. -->
+  <symbol id="cg-half-front" viewBox="0 0 150 200">
+    <path class="cg-body" d="M55 65l-2 15-19 7q-9 4-13 18l-11 45 3 38q1 7 7 7 6-1 7-8l1-33 13-30-4 42-7 34h90l-7-34-4-42 13 30 1 33q1 7 7 8 6 0 7-7l3-38-11-45q-4-14-13-18l-19-7-2-15Z"/>
+    <path class="cg-face" d="M54 32q0-20 21-21 21 1 21 21l-2 21q-3 13-14 20-5 4-10 0-11-7-14-20Z"/>
+    <path class="cg-body" d="M54 43q-7-17 2-27Q65 4 80 7q19 2 22 22 1 8-6 15l-4-13q-13-2-20-11-7 11-17 13Z"/>
+    <path class="cg-line" d="M60 42l10-2m10 0 10 2m-30 5 9 1m12 0 9-1m-15-1-3 10 5 1m-10 6q8 2 15 0M54 80l21 15 21-15M40 124l5-22m65 22-5-22M42 155q33 10 66 0M43 173q32 7 64 0"/>
+  </symbol>
+  <symbol id="cg-half-left45" viewBox="0 0 150 200">
+    <path class="cg-body" d="M64 65l-2 15-18 8q-13 7-16 21l-10 43 1 36q1 8 7 8 7 0 8-8l3-33 12-31-4 38-10 38h86l-8-37-4-42 10 31 1 34q1 7 7 7 6 0 7-8l1-39-9-43q-4-15-17-21l-15-6-2-17Z"/>
+    <path class="cg-face" d="M55 31q4-19 23-20 22 0 26 20l-4 20q-4 15-19 23-10 5-16-5l-6-13-6-4 5-11Z"/>
+    <path class="cg-body" d="M55 41q-7-16 3-27 14-14 33-6 19 8 16 27l-8 17-5-15q-16-3-23-14-4 12-16 18Z"/>
+    <path class="cg-face" d="M94 39q9-8 9 2t-9 12Z"/>
+    <path class="cg-line" d="M58 39l9-2m7 0 12 2m-28 6 8 1m9-1 9 1m-18 0-5 8 5 2m1 7 12-2M62 80l17 16 24-16M49 123l4-23m63 20-6-20M46 156q30 11 65 0M43 174q34 7 71 0"/>
+  </symbol>
+  <symbol id="cg-half-right45" viewBox="0 0 150 200">
+    <use href="#cg-half-left45" width="150" height="200" transform="translate(150 0) scale(-1 1)"/>
+  </symbol>
+  <!-- Full-body views use an approximately eight-head figure. The same
+       shoulder, hip, knee and ankle levels are retained across views. -->
+  <symbol id="cg-full-front" viewBox="0 0 112.5 200">
+    <path class="cg-body" d="M47 31l-1 7-14 5q-6 3-8 13l-7 32-3 24q-1 7 3 9 4 1 6-5l3-25 10-27-1 18-5 20q-3 11 1 23l6 24 3 29-5 10q-2 5 4 6h14q4-1 3-6l-1-13 1-29 3-31 3 31 1 29-1 13q-1 5 3 6h14q6-1 4-6l-5-10 3-29 6-24q4-12 1-23l-5-20-1-18 10 27 3 25q2 6 6 5 4-2 3-9l-3-24-7-32q-2-10-8-13l-14-5-1-7Z"/>
+    <path class="cg-face" d="M46 18q0-11 10-11t10 11l-2 9q-3 7-8 8-5-1-8-8Z"/>
+    <path class="cg-body" d="M46 20q-4-10 3-15 9-5 15 2 5 5 2 13l-3-7q-6 0-10-4-2 6-7 7Z"/>
+    <path class="cg-line" d="M49 21l4-1m6 0 4 1m-12 2 2 1m6 0 2-1m-5 0-1 5 2 1m-5 2 7 0M46 38l10 8 10-8M35 56l1 8m41-8-1 8M39 62q8 6 17 2 9 4 17-2M44 77q12 5 24 0M35 94q21 8 42 0M33 106q12 0 23 10 11-10 23-10M40 141q5 3 11 0m10 0q6 3 11 0M43 177l10 0m6 0h10"/>
+  </symbol>
+  <symbol id="cg-full-side" viewBox="0 0 112.5 200">
+    <path class="cg-body" d="M49 30l-1 8q-12 5-13 17l1 24-5 20q-3 12 3 24l6 24 2 34-7 9q-4 6 3 7h18q4-1 4-6l-2-13 3-30-2-25 7 23 3 30-3 12q-1 6 4 7h13q5-1 3-6l-5-11-2-33-8-28q7-16 3-32l-4-18q2-15-5-24l-9-7-1-9Z"/>
+    <path class="cg-face" d="M43 17q2-12 13-12t13 12q1 11-9 18l-8 2q-5 0-6-6l-3-4 2-3-5-2q-2-1 1-4Z"/>
+    <path class="cg-body" d="M42 18q-3-10 5-15 12-5 20 4 8 11-3 24l-5-9q-8-3-11-11Z"/>
+    <path class="cg-line" d="M43 19l5-1m-5 10 5 1m11-9q4-4 5 0t-4 5M48 38q12 5 16 15M37 69q4 5 10 5m-10 22q10 4 17 1M43 138l12 1m13 1 10 0M43 177l15 1m10-1 12 1"/>
+    <!-- The near arm hangs beside the torso, with an articulated elbow. -->
+    <path class="cg-face" d="M48 48q9-4 13 8l4 32-6 29q-1 7-6 8-5 0-5-6l4-29-8-27q-3-11 4-15Z"/>
+    <path class="cg-line" d="M52 89l7 2m-10 26 8 2"/>
+  </symbol>
+  <symbol id="cg-full-rear" viewBox="0 0 112.5 200">
+    <path class="cg-body" d="M47 31l-1 7-14 5q-6 3-8 13l-7 32-3 24q-1 7 3 9 4 1 6-5l3-25 10-27-1 18-5 20q-3 11 1 23l6 24 3 29-5 10q-2 5 4 6h14q4-1 3-6l-1-13 1-29 3-31 3 31 1 29-1 13q-1 5 3 6h14q6-1 4-6l-5-10 3-29 6-24q4-12 1-23l-5-20-1-18 10 27 3 25q2 6 6 5 4-2 3-9l-3-24-7-32q-2-10-8-13l-14-5-1-7Z"/>
+    <path class="cg-body" d="M46 18q0-12 10-12t10 12l-1 10q-3 6-9 7-6-1-9-7Z"/>
+    <path class="cg-line" d="M48 27q8 5 16 0M46 38q10 5 20 0M56 45v43M38 49q2 12 13 19m23-19q-2 12-13 19M39 76q7 4 12 1m10 0q5 3 12-1M34 94q22 6 44 0M34 106q12-3 22 8 10-11 22-8M40 141q5-3 11 0m10 0q6-3 11 0M43 177l10 0m6 0h10"/>
+  </symbol>
+</defs>
+</svg>
 <header><div><small>LOCAL CREATIVE TOOLS</small><h1>Visual Reference Library</h1>
 <p>Organise reusable visual references while keeping originals in place.</p></div>
 <div class="actions"><a class="button" href="?view=characters">Characters</a><button id="add">Register asset</button></div></header>

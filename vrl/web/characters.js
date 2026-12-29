@@ -1,3 +1,51 @@
+/* Reusable SVG components live in the character-guide-sprite in index.html.
+   Direction names describe the screen, never the subject's anatomical left. */
+const CharacterGuides = (() => {
+  const ns = "http://www.w3.org/2000/svg";
+  const components = {
+    "face-front": [160, "Faces camera"],
+    "face-left45": [160, "← Faces screen left"],
+    "face-right45": [160, "Faces screen right →"],
+    "face-left": [160, "← Faces screen left"],
+    "face-right": [160, "Faces screen right →"],
+    "half-front": [150, "Faces camera"],
+    "half-left45": [150, "← Faces screen left"],
+    "half-right45": [150, "Faces screen right →"],
+    "full-front": [112.5, "Faces camera"],
+    "full-side": [112.5, "← Faces screen left"],
+    "full-rear": [112.5, "Back to camera"],
+    "expression-smile": [160, "Faces camera"],
+    "expression-serious": [160, "Faces camera"],
+    "expression-surprised": [160, "Faces camera"],
+    "expression-singing": [160, "Faces camera"]
+  };
+  function frame(slot, image) {
+    const box = document.createElement("div");
+    box.className = "character-frame";
+    box.style.setProperty("--slot-ratio", slot.width / slot.height);
+    if (image) {
+      const img = document.createElement("img");
+      img.src = "api/v1/assets/" + image.id + "/thumbnail";
+      img.alt = image.title;
+      box.append(img);
+    } else if (components[slot.key]) {
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 " + components[slot.key][0] + " 200");
+      svg.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS(ns, "use");
+      use.setAttribute("href", "#cg-" + slot.key);
+      use.setAttribute("width", components[slot.key][0]);
+      use.setAttribute("height", "200");
+      svg.append(use); box.append(svg);
+    } else {
+      // Custom templates may define slots without matching artwork.
+      box.append(document.createTextNode("Empty slot"));
+    }
+    return box;
+  }
+  return {frame, direction: key => components[key]?.[1] || ""};
+})();
+
 /* Character identities share VRL assets, approvals and the original image viewer. */
 (() => {
   const params = new URLSearchParams(location.search);
@@ -185,10 +233,11 @@
       }
       const card = el("article", null, "character-slot");
       const source = p.sources.find(a => a.id === s.asset_id);
-      if (source) {
-        const img = el("img"); img.src = "api/v1/assets/" + source.id + "/thumbnail"; img.alt = source.title; card.append(img);
-      } else card.append(el("div", "Empty slot", "character-placeholder"));
-      card.append(el("strong", s.label), el("p", "Required " + s.width + " × " + s.height));
+      card.append(CharacterGuides.frame(s, source));
+      card.append(el("strong", s.label));
+      const direction = CharacterGuides.direction(s.key);
+      if (direction) card.append(el("p", direction, "character-direction"));
+      card.append(el("p", "Required " + s.width + " × " + s.height));
       card.append(el("p", !source ? "Unassigned" : !s.dimensions_match ? "Dimension mismatch · " + source.width + " × " + source.height :
         s.approved ? "Approved for reuse" : "Awaiting approval"));
       const choice = select(card, "Source image", [["","Unassigned"], ...p.sources.filter(a => a.managed).map(a => [a.id,a.title])], s.asset_id);

@@ -91,3 +91,14 @@ dialog#detail{width:min(1440px,calc(100vw - 24px));max-width:none;max-height:94d
 .character-slot select,#character-workspace input,#character-workspace textarea,#character-workspace select{min-width:0;max-width:100%}
 .character-notice:empty{display:none}
 #character-workspace fieldset{border:1px solid #435869;border-radius:8px;margin:10px 0;min-width:0}
+/* The sprite stays in the document so SVG use references work in both the
+   standalone library and the Ariadne proxy. All artwork uses one grey scale. */
+.character-guide-sprite{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.cg-body{fill:#34434d;stroke:#82939e;stroke-width:1.2;stroke-linejoin:round}
+.cg-face{fill:#465660;stroke:#9baab2;stroke-width:1.2;stroke-linejoin:round}
+.cg-line{fill:none;stroke:#a5b2ba;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+.cg-ink{fill:#a5b2ba}
+.character-frame{display:grid;place-items:center;aspect-ratio:var(--slot-ratio);width:min(100%,calc(150px * var(--slot-ratio)));margin:0 auto 10px;background:#1b2730;border:1px solid #43515b;border-radius:6px;overflow:hidden;color:#afc1d0;font-size:12px}
+.character-frame svg,.character-frame img{display:block;width:100%;height:100%;object-fit:contain;min-height:0}
+.character-slot .character-frame img{width:100%;height:100%;object-fit:contain}
+.character-direction{color:#aebdc6}
