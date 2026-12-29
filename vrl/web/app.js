@@ -20,18 +20,69 @@ function showIdentity(){
 }
   const displayMetadata = value => JSON.stringify(value, (_, v) =>
     typeof v === "string" ? v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "") : v, 2);
-  const api = async (path, method = "GET", body) => {
-  const r = await fetch("api/v1/" + path, {
-    method, headers: body ? {"Content-Type": "application/json"} : {},
-    body: body ? JSON.stringify(body) : undefined
-  });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error + (data.asset_id ? " · " + data.asset_id : ""));
+// Never interpret an upstream HTML error page as a successful API response.
+const api = async (path, method = "GET", body) => {
+  const requestId = method === "GET" ? "" : (globalThis.crypto?.randomUUID?.().replace(/-/g,"") ||
+    Date.now().toString(16).padStart(16,"0") + Math.random().toString(16).slice(2).padEnd(16,"0").slice(0,16));
+  const headers = body ? {"Content-Type":"application/json"} : {};
+  if (requestId) headers["X-VRL-Request-ID"] = requestId;
+  let r;
+  try {
+    r = await fetch("api/v1/" + path, {method, headers, body:body ? JSON.stringify(body) : undefined});
+  } catch (_) {
+    console.error("VRL request failed", {method, route:path.split("/")[0], requestId, status:"network"});
+    throw new Error("VRL could not be reached. Your edits remain here. Retry when the connection returns." +
+      (requestId ? " Reference " + requestId : ""));
+  }
+  const contentType = (r.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  const diagnostic = {method, route:path.split("/")[0], status:r.status, contentType, requestId};
+  let data;
+  if (contentType === "application/json" || contentType.endsWith("+json")) {
+    try { data = await r.json(); } catch (_) { /* Report malformed responses below. */ }
+  }
+  if (!r.ok || data === undefined) {
+    console.error("VRL request failed", diagnostic);
+    const reason = data?.error || data?.message || "The service returned an unexpected response";
+    throw new Error(reason + " (HTTP " + r.status + ", " + (contentType || "unknown content type") + ")." +
+      (requestId ? " Reference " + requestId : ""));
+  }
   return data;
 };
 const tags = s => s.split(",").map(t => t.trim()).filter(Boolean);
 const options = (el, values) => values.forEach(v => el.add(new Option(human(v), v)));
 let current = null, refs = [], offset = 0, generation = 0, legacyService = false, detailViewer = null;
+const editIds = ["edit-title","edit-description","edit-tags","edit-origin","edit-purpose","edit-approved"];
+const draftKey = id => "vrl-image-draft:" + id;
+const draftBase = a => JSON.stringify([a.title,a.description,a.tags,a.origin,a.purpose,a.approved]);
+const editValues = () => Object.fromEntries(editIds.map(id => [id, id === "edit-approved" ? $(id).checked : $(id).value]));
+function applyEdits(values) {
+  for (const id of editIds) if (Object.hasOwn(values, id)) {
+    if (id === "edit-approved") { if (!$(id).disabled) $(id).checked = !!values[id]; }
+    else $(id).value = values[id];
+  }
+}
+// Drafts stay in this browser tab and are never submitted automatically.
+function readDraft(id) {
+  try { return JSON.parse(sessionStorage.getItem(draftKey(id)) || "null"); } catch (_) { return null; }
+}
+function saveDraft() {
+  if (!current) return;
+  try {
+    sessionStorage.setItem(draftKey(current.id), JSON.stringify({values:editValues(), base:draftBase(current)}));
+    $("discard-draft").hidden = false;
+  } catch (_) { /* The open form still retains edits if storage is unavailable. */ }
+}
+function clearDraft(id) {
+  try { sessionStorage.removeItem(draftKey(id)); } catch (_) {}
+  $("discard-draft").hidden = true;
+}
+for (const id of editIds) $(id).addEventListener("input", saveDraft);
+$("discard-draft").onclick = () => {
+  clearDraft(current.id);
+  applyEdits({"edit-title":current.title,"edit-description":current.description,"edit-tags":current.tags.join(", "),
+    "edit-origin":current.origin || "other","edit-purpose":current.purpose || "unspecified","edit-approved":current.approved});
+  $("detail-status").textContent = "Local draft discarded.";
+};
 async function gallery(reset = true) {
   const request = ++generation;
   if (reset) { offset = 0; $("gallery").replaceChildren(); }
@@ -93,6 +144,14 @@ async function detail(id, {character = false} = {}) {
     $("detail-status").textContent = legacyService ? "Restart VRL to edit with the updated schema." : "";
     $("save-asset").disabled = legacyService; $("link-ref").disabled = legacyService;
     $("history-output").hidden = true;
+    const draft = readDraft(id);
+    $("discard-draft").hidden = !draft;
+    if (draft?.values) {
+      applyEdits(draft.values);
+      $("detail-status").textContent = draft.base !== draftBase(current) ?
+        "Local draft restored, but the catalogue changed since it was started. Review before saving." :
+        "Local draft restored. Review the fields before saving.";
+    }
     $("new-ref").hidden = Boolean($("existing").value);
     if (!$("detail").open) $("detail").showModal();
     detailViewer = ReferenceViewer.mount($("preview-viewer"), {source:"api/v1/assets/" + id + "/content", metadata:{title:current.title}});
@@ -107,10 +166,14 @@ $("detail-form").onsubmit = async e => {
     current = await api("assets/" + current.id, "PATCH", {title:$("edit-title").value,
       description:$("edit-description").value, tags:tags($("edit-tags").value), approved:$("edit-approved").checked,
       origin:$("edit-origin").value, purpose:$("edit-purpose").value});
+    clearDraft(current.id);
     $("detail-status").textContent = "Asset saved.";
     showIdentity();
     await gallery();
-  } catch (err) { $("detail-status").textContent = err.message; }
+  } catch (err) {
+    saveDraft();
+    $("detail-status").textContent = err.message + " Your edits remain in the form; retry the save.";
+  }
 };
 $("existing").onchange = () => { $("new-ref").hidden = Boolean($("existing").value); showIdentity(); };
 $("ref-category").onchange = showIdentity;

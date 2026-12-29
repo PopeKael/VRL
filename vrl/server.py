@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import sys
+import traceback
 from urllib.parse import parse_qs, urlsplit
 
 from .library import CATEGORIES, KINDS, ORIGINS, PURPOSES, MAX_BYTES, Conflict, Library, encode
@@ -33,6 +35,11 @@ def handler_for(library):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            request_id = self.headers.get("X-VRL-Request-ID", "")
+            if re.fullmatch(r"[0-9a-f]{32}", request_id):
+                self.send_header("X-VRL-Request-ID", request_id)
+                if self.command == "PATCH" and sys.stdout is not None:
+                    print(f"VRL HTTP PATCH status={status} content_type={content_type} request_id={request_id}", flush=True)
             self.end_headers()
             self.wfile.write(data)
 
@@ -163,6 +170,10 @@ def handler_for(library):
                 self.reply(400, {"error": str(exc)})
             except OSError:
                 self.reply(503, {"error": "Source or catalogue storage is unavailable."})
+            except sqlite3.Error:
+                if sys.stderr is not None:
+                    traceback.print_exc(file=sys.stderr)
+                self.reply(500, {"error": "Catalogue operation failed. Check the VRL service log before retrying."})
 
         def do_GET(self):
             self.run_request("GET")
