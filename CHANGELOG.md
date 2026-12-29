@@ -16,6 +16,9 @@
   enrichment, transfer confirmation and pending-batch recovery feedback.
 - Fixed VRL metadata and reference saves through the Ariadne HTTPS gateway.
   Added correlated diagnostics, actionable errors and browser-tab draft recovery.
+- Recorded the Ariadne regression investigation and shutdown fix. The full
+  isolated suite passed 114 of 130 modules, with four more passing on rerun.
+  Twelve modules remain outstanding. See the [triage report](https://github.com/PopeKael/Ariadne/blob/main/docs/REGRESSION-TRIAGE-2026-12-29.md).
 
 See the [development record](docs/DEVELOPMENT-CHARACTER-REFERENCE-2026-12-29.md)
 and [save investigation](docs/VRL-SAVE-HTTP.md) for verification and limits.

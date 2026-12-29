@@ -50,3 +50,23 @@ Run `python -m unittest discover -s tests -p "test_*.py"` and each
 the sibling Ariadne checkout and `cryptography`. Back up the catalogue and
 managed storage together before rollback. Older versions do not expose the
 additional profile fields, so retain the database for recovery.
+
+## Regression investigation
+
+The Ariadne investigation compared the original 21 failed or timed-out
+modules against upstream and local revisions. No failures were attributed to
+the recent IRL/VRL changes. A pre-existing shutdown routing defect was fixed
+and covered by a new test. The focused shutdown, HTTPS gateway and IRL tests
+passed 18 tests and 4 subtests.
+
+The fresh isolated full run passed 114/130 modules. Four more passed on
+controlled reruns, giving 118 distinct passing modules across runs. Twelve
+remain outstanding, so the full suite is not green. The VRL run separately
+passed 87 Python and 21 JavaScript tests.
+
+The outstanding Ariadne modules are `application_shell`, `coding_agent`,
+`configuration_persistence`, `home_attachment_retention`, `hermes_pilot`,
+`music_generation`, `news_admin_password_real`, `news_service_routes`,
+`quick_capture`, `turn_assembly`, `vault_completion` and `vault_v2_controls`.
+The [Ariadne triage report](https://github.com/PopeKael/Ariadne/blob/main/docs/REGRESSION-TRIAGE-2026-12-29.md)
+records the individual contract mismatches and environment limitations.

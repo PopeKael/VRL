@@ -21,6 +21,11 @@ gallery shows approved masters and completion counts. Operators review and
 approve independent copies before selecting a master or assigning references.
 See [character profiles](docs/CHARACTER-PROFILES.md) and the
 [development record](docs/DEVELOPMENT-CHARACTER-REFERENCE-2026-12-29.md).
+Image-first and character-first creation share one identity. Chanya was
+reconciled in place with her approved master and provenance preserved.
+The Ariadne regression investigation remains partially failing. See the
+[triage report](https://github.com/PopeKael/Ariadne/blob/main/docs/REGRESSION-TRIAGE-2026-12-29.md)
+for the 12 outstanding modules and verification limits.
 Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Install and run
