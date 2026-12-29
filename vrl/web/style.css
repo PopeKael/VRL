@@ -82,6 +82,19 @@ dialog#detail{width:min(1440px,calc(100vw - 24px));max-width:none;max-height:94d
 .character-panel{padding:18px;border:1px solid #344656;border-radius:12px;background:#182632;min-width:0}
 .character-row,.character-sources,.character-slots{display:grid;gap:12px}
 .character-row{display:flex;align-items:center;flex-wrap:wrap;padding:10px 0}
+/* One scrollable row keeps profiles compact even with a large catalogue. */
+.character-gallery{min-width:0;border:1px solid #344656;border-radius:10px;background:#182632;padding:10px}
+.character-gallery-track{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:2px 2px 6px}
+.character-gallery-card{flex:0 0 112px;min-width:0;display:flex;flex-direction:column;gap:3px;scroll-snap-align:start;color:#e4edf4;text-decoration:none;font-size:13px;border-radius:7px}
+.character-gallery-card:hover,.character-gallery-card:focus-visible{color:#a5e5d6;outline:1px solid #7ddbc5;outline-offset:2px}
+.character-gallery-portrait{display:grid;place-items:center;width:100%;height:112px;overflow:hidden;border:1px solid #435869;border-radius:7px;background:#101923}
+.character-gallery-portrait img,.character-gallery-portrait svg{display:block;width:100%;height:100%;object-fit:contain}
+.character-gallery-card strong{overflow-wrap:anywhere;line-height:1.2}
+.character-gallery-card>span:not(.character-gallery-portrait){color:#afc1d0;font-size:12px}
+.character-gallery-controls{display:flex;justify-content:flex-end;gap:6px;margin-top:4px}
+.character-gallery-controls button{padding:5px 10px;font-size:12px;background:#192938}
+.character-gallery-controls button:disabled{opacity:.5;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.character-gallery-track{scroll-behavior:auto}}
 .character-sources,.character-slots{grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));margin:12px 0 20px}
 .character-source,.character-slot{border:1px solid #435869;border-radius:8px;padding:10px;min-width:0;overflow-wrap:anywhere;background:#101923}
 .character-source img,.character-slot img{width:100%;height:145px;object-fit:contain;display:block}

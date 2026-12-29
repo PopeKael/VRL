@@ -9,12 +9,17 @@ class Node {
   constructor(tag, text = "") {
     this.tag = tag; this.textContent = text; this.children = []; this.value = "";
     this.dataset = {}; this.classList = {add() {}}; this.style = {setProperty() {}};
+    this.events = {}; this.attributes = {}; this.scrollLeft = 0; this.scrollWidth = 0; this.clientWidth = 0;
   }
   append(...nodes) { nodes.forEach(n => { n.parentElement = this; this.children.push(n); }); }
   add(n) { this.append(n); }
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
-  setAttribute() {}
-  addEventListener() {}
+  setAttribute(key, value) { this.attributes[key] = value; }
+  addEventListener(key, fn) { this.events[key] = fn; }
+  scrollBy({left}) {
+    this.scrollLeft = Math.max(0, Math.min(this.scrollWidth - this.clientWidth, this.scrollLeft + left));
+    this.events.scroll?.();
+  }
   focus() {}
   remove() {
     if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(n => n !== this);
@@ -28,6 +33,45 @@ class Option extends Node {
   constructor(text, value) { super("option", text); this.value = value; }
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test("character gallery uses approved masters, scrolls and refreshes on return", async () => {
+  const root = new Node("section"), elements = {"character-workspace":root}, events = {};
+  const profiles = [
+    {id:"one", name:"First", master_id:"approved", complete:2, approved_count:1, total:15,
+      sources:[{id:"approved", approved:true, managed:true}]},
+    {id:"two", name:"Second", master_id:"pending", complete:0, approved_count:0, total:15,
+      sources:[{id:"pending", approved:false, managed:true}]}
+  ];
+  const document = {getElementById:id => elements[id] ||= new Node("section"),
+    createElement:tag => new Node(tag), createElementNS:(_,tag) => new Node(tag)};
+  const window = {addEventListener:(name, fn) => { events[name] = fn; }};
+  const api = async route => route === "characters" ? structuredClone(profiles) :
+    route === "character-templates" ? [{id:"default", name:"Default", slots:[]}] : [];
+  const context = vm.createContext({document, window, Option, URLSearchParams,
+    location:{search:"?view=characters", pathname:"/vrl/"}, $:document.getElementById, api});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"../vrl/web/characters.js"),"utf8"), context);
+  await tick();
+  const byClass = cls => root.findAll(n => n.className === cls);
+  const track = byClass("character-gallery-track")[0], controls = byClass("character-gallery-controls")[0];
+  let cards = byClass("character-gallery-card");
+  assert.equal(cards[0].href, "?character=one");
+  assert.equal(cards[0].findAll(n => n.tag === "img")[0].src, "api/v1/assets/approved/thumbnail");
+  assert.equal(cards[0].findAll(n => n.textContent === "2 / 15 complete").length, 1);
+  assert.equal(cards[1].findAll(n => n.tag === "svg").length, 1);
+  track.scrollWidth = 400; track.clientWidth = 180; events.resize();
+  const [previous, next] = controls.children;
+  assert.equal(controls.hidden, false); assert.equal(previous.disabled, true);
+  next.onclick(); assert.equal(track.scrollLeft, 124); assert.equal(previous.disabled, false);
+  next.onclick(); assert.equal(next.disabled, true);
+  previous.onclick(); assert.equal(next.disabled, false);
+  profiles[1].sources[0].approved = true;
+  await events.focus();
+  cards = byClass("character-gallery-card");
+  assert.equal(cards[1].findAll(n => n.tag === "img")[0].src, "api/v1/assets/pending/thumbnail");
+  assert.equal(track.scrollLeft, 96);
+  track.scrollWidth = 180; events.resize(); assert.equal(controls.hidden, true);
+});
+
 async function fixture() {
   const root = new Node("section"), elements = {"character-workspace":root};
   const template = {id:"default", name:"Default", slots:[

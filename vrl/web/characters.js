@@ -126,12 +126,62 @@ const CharacterGuides = (() => {
   async function listing() {
     const rows = await api("characters");
     root.replaceChildren(el("h2", "Character profiles"), notice);
-    for (const p of rows) {
-      const row = el("article", null, "character-row");
-      row.append(link(p.name, "?character=" + p.id),
-        el("span", p.complete + " / " + p.total + " complete · " + p.approved_count + " approved"));
-      root.append(row);
+    const gallery = el("section", null, "character-gallery");
+    gallery.setAttribute("aria-label", "Character profiles");
+    const track = el("div", null, "character-gallery-track");
+    const controls = el("div", null, "character-gallery-controls");
+    const updateControls = () => {
+      const end = track.scrollWidth - track.clientWidth;
+      controls.hidden = end <= 1;
+      previous.disabled = track.scrollLeft <= 1;
+      next.disabled = track.scrollLeft >= end - 1;
+    };
+    const scroll = direction => {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      track.scrollBy({left:direction * Math.max(124, track.clientWidth - 124), behavior:reduced ? "auto" : "smooth"});
+    };
+    const previous = button("Previous", () => scroll(-1)), next = button("Next", () => scroll(1));
+    previous.setAttribute("aria-label", "Previous characters"); next.setAttribute("aria-label", "Next characters");
+    controls.hidden = true; controls.append(previous, next); gallery.append(track, controls); root.append(gallery);
+    function drawGallery(profiles) {
+      const position = track.scrollLeft;
+      track.replaceChildren();
+      for (const p of profiles) {
+        const card = el("a", null, "character-gallery-card"); card.href = "?character=" + encodeURIComponent(p.id);
+        const portrait = el("span", null, "character-gallery-portrait");
+        // Only an approved master is displayed. Never substitute an unapproved source.
+        const master = p.sources?.find(s => s.id === p.master_id && s.approved && s.managed);
+        if (master) {
+          const image = el("img"); image.src = "api/v1/assets/" + encodeURIComponent(master.id) + "/thumbnail";
+          image.alt = ""; image.loading = "lazy"; portrait.append(image);
+        } else {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("viewBox", "0 0 160 200"); svg.setAttribute("aria-hidden", "true");
+          const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+          use.setAttribute("href", "#cg-front-structure"); use.setAttribute("width", "160"); use.setAttribute("height", "200");
+          svg.append(use); portrait.append(svg);
+        }
+        card.append(portrait, el("strong", p.name), el("span", p.complete + " / " + p.total + " complete"),
+          el("span", p.approved_count + " approved"));
+        track.append(card);
+      }
+      track.scrollLeft = position;
+      updateControls();
     }
+    drawGallery(rows);
+    track.addEventListener("scroll", updateControls, {passive:true});
+    window.addEventListener("resize", updateControls);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(updateControls).observe(track);
+    // Refresh on return from a profile or another tab so a changed master is visible.
+    let refreshSequence = 0;
+    const refreshGallery = async () => {
+      const sequence = ++refreshSequence;
+      try { const profiles = await api("characters"); if (sequence === refreshSequence) drawGallery(profiles); }
+      catch (e) { if (sequence === refreshSequence) notice.textContent = e.message; }
+    };
+    window.addEventListener("pageshow", refreshGallery);
+    window.addEventListener("focus", refreshGallery);
+    window.requestAnimationFrame?.(updateControls);
     const form = el("form", null, "character-panel");
     form.append(el("h3", "Create character"));
     const name = field(form, "Character name"); name.required = true;
