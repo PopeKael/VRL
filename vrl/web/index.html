@@ -160,7 +160,8 @@
 <div class="review-grid"><label>Asset origin <small id="origin-source"></small><select id="reg-origin"></select></label>
 <label>Production purpose<select id="reg-purpose"></select></label></div>
 <label class="check"><input id="reg-approved" type="checkbox"> Approve for reuse</label>
-<label>Editable provenance (JSON) <small id="provenance-source"></small><textarea id="provenance" rows="4"></textarea></label>
+<details><summary>Inspect or edit technical provenance <small id="provenance-source"></small></summary>
+<label>Provenance data<textarea id="provenance" rows="4"></textarea></label></details>
 </section>
 <div class="register-footer">
 <div class="actions"><button id="register-submit" type="submit" hidden>Register reviewed asset</button><button type="button" data-close="register">Cancel</button></div>
@@ -180,12 +181,14 @@
 <div class="review-grid"><label>Asset origin<select id="edit-origin"></select></label>
 <label>Production purpose<select id="edit-purpose"></select></label></div>
 <label class="check"><input id="edit-approved" type="checkbox"> Approved for reuse</label>
+<p id="edit-approval-hint" class="hint"></p>
 <div class="actions"><button id="save-asset" type="submit">Save image metadata</button></div>
-<hr><h3>Reference identity</h3><p id="reference-identity"></p>
+<section id="detail-identity"><hr><h3>Reference identity</h3><p id="reference-identity"></p>
 <label>Group with<select id="existing"><option value="">Create a new reference</option></select></label>
 <div id="new-ref"><label>Reference name<input id="ref-name"></label><label>Category<select id="ref-category"></select></label></div>
 <label class="check"><input id="master" type="checkbox"> Set this approved asset as master</label>
 <button type="button" id="link-ref">Save reference identity</button>
+</section>
 <details><summary>Change history</summary><button type="button" id="history">Load history</button><pre id="history-output" hidden></pre></details>
 <p id="detail-status" role="status"></p>
 </section>

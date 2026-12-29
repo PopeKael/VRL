@@ -63,10 +63,28 @@ const CharacterGuides = (() => {
   const button = (text, fn) => {
     const b = el("button", text); b.type = "button"; b.onclick = fn; return b;
   };
+  function confirmAction(parent, title, explanation, confirmLabel, action) {
+    const panel = el("div", null, "character-confirm"); panel.hidden = true;
+    const message = el("p"); message.setAttribute("role", "status");
+    const accept = button(confirmLabel, async () => {
+      accept.disabled = true;
+      try { await action(); panel.hidden = true; }
+      catch (e) { message.textContent = e.message; }
+      finally { accept.disabled = false; }
+    });
+    const open = () => {
+      message.textContent = ""; panel.hidden = false; accept.focus();
+    };
+    const trigger = button(title, open);
+    panel.append(el("p", explanation), accept, button("Cancel", () => { panel.hidden = true; trigger.focus(); }), message);
+    parent.append(trigger, panel);
+    return {button:trigger, panel, open};
+  }
   const link = (text, href) => { const a = el("a", text, "button"); a.href = href; return a; };
-  const field = (parent, title, value = "", kind = "input") => {
+  const field = (parent, title, value = "", kind = "input", placeholder = "") => {
     const label = el("label", title), input = el(kind);
-    input.value = value ?? ""; label.append(input); parent.append(label); return input;
+    input.value = value ?? ""; input.placeholder = placeholder;
+    label.append(input); parent.append(label); return input;
   };
   const select = (parent, title, values, value) => {
     const label = el("label", title), input = el("select");
@@ -80,6 +98,21 @@ const CharacterGuides = (() => {
   };
   const refresh = async () => { profile = await api("characters/" + ident); };
   const patch = async body => { profile = await api("characters/" + ident, "PATCH", body); };
+  // Empty examples are placeholders only. The returned values contain operator input.
+  function listField(parent, title, values, placeholder) {
+    const section = el("fieldset"); section.append(el("legend", title));
+    const rows = [], list = el("div"); section.append(list);
+    function add(value = "") {
+      const row = el("div", null, "character-edit-row"), input = el("input");
+      input.value = value; input.placeholder = placeholder; input.setAttribute("aria-label", title);
+      const entry = {row, input}; rows.push(entry);
+      row.append(input, button("Remove", () => { rows.splice(rows.indexOf(entry), 1); row.remove(); }));
+      list.append(row);
+    }
+    (values.length ? values : [""]).forEach(add);
+    section.append(button("Add " + title.toLowerCase(), () => add())); parent.append(section);
+    return () => rows.map(r => r.input.value.trim()).filter(Boolean);
+  }
   async function loadAssets() {
     allAssets = [];
     let offset = 0, total = 1;
@@ -104,6 +137,7 @@ const CharacterGuides = (() => {
     const name = field(form, "Character name"); name.required = true;
     const type = select(form, "Character type", [["real","Real"],["fictional","Fictional"],["stylised","Stylised"]], "fictional");
     const template = select(form, "Reference template", templates.map(t => [t.id,t.name]), templates[0].id);
+    template.dataset.profileTemplate = "";
     const refs = await api("references");
     const adopt = select(form, "Existing character identity (optional)",
       [["","Create a new identity"], ...refs.filter(r => r.category === "characters" && !rows.some(p => p.id === r.id))
@@ -123,59 +157,159 @@ const CharacterGuides = (() => {
     const box = el("details", null, "character-panel");
     box.append(el("summary", "Configure reference templates"));
     const choice = select(box, "Template", [["","New template"], ...templates.map(t => [t.id,t.name])], "");
-    const key = field(box, "Template key (lowercase letters, numbers, hyphens)"),
-      name = field(box, "Template name"), slots = field(box, "Slots (JSON: key, group, label, width, height)", "", "textarea");
-    slots.rows = 12;
+    const form = el("form"), name = field(form, "Template name", "", "input", "Template name");
+    name.required = true;
+    const rows = el("div"), message = el("p"); message.setAttribute("role", "status");
+    let slots = [], selected = "", dirty = false, sequence = 0;
+    // Slot keys are internal identities. Keep them when labels or ordering change.
+    const newSlot = () => ({key:"slot-" + Date.now().toString(36) + "-" + (++sequence),
+      label:"", group:"", width:"", height:""});
+    function draw() {
+      rows.replaceChildren();
+      slots.forEach((s, index) => {
+        const row = el("fieldset"); row.append(el("legend", "Slot " + (index + 1)));
+        const bind = (title, key, kind, placeholder) => {
+          const input = field(row, title, s[key], "input", placeholder);
+          input.required = true; input.type = kind;
+          if (kind === "number") { input.min = "1"; input.max = "16000"; input.step = "1"; }
+          input.oninput = () => { s[key] = input.value; dirty = true; };
+        };
+        bind("Slot name", "label", "text", "Front portrait");
+        bind("Group", "group", "text", "Facial portraits");
+        const dims = el("div", null, "review-grid"); row.append(dims);
+        for (const [title, key] of [["Width (px)","width"],["Height (px)","height"]]) {
+          const input = field(dims, title, s[key], "input", "Pixels");
+          input.type = "number"; input.min = "1"; input.max = "16000"; input.step = "1"; input.required = true;
+          input.oninput = () => { s[key] = input.value; dirty = true; };
+        }
+        const actions = el("div", null, "actions");
+        const move = delta => { [slots[index], slots[index + delta]] = [slots[index + delta], slots[index]]; dirty = true; draw(); };
+        const up = button("Move up", () => move(-1)), down = button("Move down", () => move(1));
+        const remove = button("Remove slot", () => { slots.splice(index, 1); dirty = true; draw(); });
+        up.disabled = index === 0; down.disabled = index === slots.length - 1; remove.disabled = slots.length === 1;
+        actions.append(up, down, remove); row.append(actions); rows.append(row);
+      });
+    }
+    function load(id) {
+      selected = id; choice.value = id;
+      const t = templates.find(x => x.id === id);
+      name.value = t?.name || ""; slots = t ? t.slots.map(s => ({...s})) : [newSlot()];
+      dirty = false; message.textContent = ""; draw();
+    }
+    name.oninput = () => { dirty = true; };
     choice.onchange = () => {
-      const t = templates.find(x => x.id === choice.value);
-      key.value = t?.id || ""; key.disabled = !!t; name.value = t?.name || "";
-      slots.value = JSON.stringify(t?.slots || [], null, 2);
+      if (dirty && !confirm("Discard unsaved template edits?")) { choice.value = selected; return; }
+      load(choice.value);
     };
-    choice.onchange();
-    box.append(button("Save template", () => run(async () => {
-      const body = {id:key.value, name:name.value, slots:JSON.parse(slots.value)};
-      await api("character-templates" + (choice.value ? "/" + choice.value : ""), choice.value ? "PATCH" : "POST", body);
-      location.reload();
-    })));
+    const add = button("Add slot", () => { slots.push(newSlot()); dirty = true; draw(); });
+    const save = el("button", "Save template");
+    form.append(el("p", "Changes to an existing template apply to every character using it. Assigned slots cannot be removed."),
+      rows, add, save, message);
+    form.onsubmit = async e => {
+      e.preventDefault(); message.textContent = "";
+      if (selected && !confirm("Save changes to this shared template? Existing characters will use the updated slot names, dimensions and order.")) return;
+      const id = selected || "template-" + Date.now().toString(36);
+      const body = {id, name:name.value.trim(), slots:slots.map(s => ({...s, label:s.label.trim(),
+        group:s.group.trim(), width:Number(s.width), height:Number(s.height)}))};
+      if (!body.name || body.slots.some(s => !s.label || !s.group)) {
+        message.textContent = "Enter a template name, slot names and groups."; return;
+      }
+      save.disabled = true;
+      try {
+        const saved = await api("character-templates" + (selected ? "/" + selected : ""), selected ? "PATCH" : "POST", body);
+        templates = [...templates.filter(t => t.id !== saved.id), saved];
+        choice.replaceChildren(new Option("New template", ""), ...templates.map(t => new Option(t.name,t.id)));
+        load(saved.id); message.textContent = "Template saved.";
+        document.querySelectorAll("[data-profile-template]").forEach(input => {
+          const value = input.value;
+          input.replaceChildren(...templates.map(t => new Option(t.name,t.id))); input.value = value;
+        });
+        if (profile && profile.template_id === saved.id) { await refresh(); renderReferences(); }
+      } catch (err) { message.textContent = err.message; }
+      finally { save.disabled = false; }
+    };
+    load(""); box.append(form);
     root.append(box);
   }
   function profileForm() {
     const form = el("form", null, "character-panel");
     form.append(el("h3", "Character details"));
-    const name = field(form, "Name", profile.name); name.required = true;
-    const aliases = field(form, "Aliases (comma separated)", (profile.aliases || []).join(", "));
-    const type = field(form, "Character type", profile.character_type);
-    const height = field(form, "Height (cm)", profile.height_cm);
+    const name = field(form, "Name", profile.name, "input", "Character name"); name.required = true;
+    const aliases = listField(form, "Alias", profile.aliases || [], "Another name");
+    const types = [["real","Real"],["fictional","Fictional"],["stylised","Stylised"]];
+    if (!types.some(([id]) => id === profile.character_type)) types.push([profile.character_type, human(profile.character_type)]);
+    const type = select(form, "Character type", types, profile.character_type);
+    const height = field(form, "Height (cm)", profile.height_cm, "input", "Height in centimetres");
     height.type = "number"; height.min = "0.01"; height.step = "any";
-    const proportions = field(form, "Body proportions", profile.body_proportions, "textarea");
-    const features = field(form, "Distinguishing features", profile.distinguishing_features, "textarea");
-    const continuity = field(form, "Continuity instructions", profile.continuity, "textarea");
+    const proportions = field(form, "Body proportions", profile.body_proportions, "textarea", "Describe proportions");
+    const features = field(form, "Distinguishing features", profile.distinguishing_features, "textarea", "Describe identifying features");
+    const continuity = field(form, "Continuity instructions", profile.continuity, "textarea", "Details to keep consistent");
     const template = select(form, "Reference template", templates.map(t => [t.id,t.name]), profile.template_id);
+    template.dataset.profileTemplate = "";
+    const templateHint = el("p", "To switch templates, clear any assignments that the new template does not contain.", "hint");
+    form.append(templateHint);
+    function templateAvailability() {
+      const assigned = profile.slots.filter(s => s.asset_id).map(s => s.key);
+      for (const option of template.options) {
+        const keys = new Set(templates.find(t => t.id === option.value)?.slots.map(s => s.key));
+        option.disabled = assigned.some(key => !keys.has(key));
+      }
+    }
+    template.onfocus = templateAvailability; templateAvailability();
     const variantBox = el("section"), variants = [];
     variantBox.append(el("h4", "Appearance variants")); form.append(variantBox);
     function variant(v = {}) {
       const box = el("fieldset"); box.append(el("legend", "Appearance variant")); variantBox.append(box);
-      const n = field(box, "Name", v.name), h = field(box, "Hairstyle", v.hairstyle),
-        c = field(box, "Costume", v.costume), a = field(box, "Accessories (comma separated)", (v.accessories || []).join(", ")),
-        notes = field(box, "Notes", v.notes);
-      const entry = () => ({name:n.value, hairstyle:h.value, costume:c.value, accessories:tags(a.value), notes:notes.value});
+      const n = field(box, "Name", v.name, "input", "Variant name"), h = field(box, "Hairstyle", v.hairstyle, "input", "Hair description"),
+        c = field(box, "Costume", v.costume, "input", "Costume description"),
+        a = listField(box, "Accessory", v.accessories || [], "Accessory name"),
+        notes = field(box, "Notes", v.notes, "textarea", "Optional notes");
+      const entry = () => ({name:n.value, hairstyle:h.value, costume:c.value, accessories:a(), notes:notes.value});
       variants.push(entry);
       box.append(button("Remove variant", () => { variants.splice(variants.indexOf(entry), 1); box.remove(); }));
     }
     (profile.variants || []).forEach(variant);
     variantBox.append(button("Add appearance variant", () => variant()));
-    const measurements = field(form, "Additional measurements in cm (JSON key and value)", JSON.stringify(profile.measurements || {}, null, 2), "textarea");
+    const measureBox = el("fieldset"), measureRows = el("div"), measurements = [];
+    measureBox.append(el("legend", "Additional measurements"), measureRows);
+    function measurement(key = "", value = "") {
+      const row = el("div", null, "character-measurement"), label = key ? human(key) : "";
+      const n = field(row, "Measurement name", label, "input", "Measurement name");
+      const v = field(row, "Centimetres", value, "input", "cm");
+      v.type = "number"; v.min = "0.01"; v.step = "any";
+      const entry = {key, label, n, v}; measurements.push(entry);
+      row.append(button("Remove", () => { measurements.splice(measurements.indexOf(entry), 1); row.remove(); }));
+      measureRows.append(row);
+    }
+    Object.entries(profile.measurements || {}).forEach(([key,value]) => measurement(key,value));
+    measureBox.append(button("Add measurement", () => measurement())); form.append(measureBox);
+    function measurementValues() {
+      const result = {};
+      for (const m of measurements) {
+        if (!m.n.value.trim() && !m.v.value) continue;
+        const key = m.n.value.trim() === m.label ? m.key :
+          m.n.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        if (!/^[a-z][a-z0-9_-]{0,63}$/.test(key) || !Number(m.v.value) || key in result)
+          throw new Error("Use unique measurement names starting with a letter and a positive centimetre value.");
+        result[key] = Number(m.v.value);
+      }
+      return result;
+    }
     const overlay = profile.scale_overlay || {};
     const enabled = field(form, "Enable optional scale overlay settings"); enabled.type = "checkbox"; enabled.checked = !!overlay.enabled;
-    const label = field(form, "Scale label", overlay.label), pixels = field(form, "Pixels per cm", overlay.pixels_per_cm);
+    enabled.parentElement.classList.add("check");
+    const label = field(form, "Scale label", overlay.label, "input", "Optional label"),
+      pixels = field(form, "Pixels per cm", overlay.pixels_per_cm, "input", "Pixels per centimetre");
     pixels.type = "number"; pixels.min = "0.01"; pixels.step = "any";
+    const scaleState = () => { label.disabled = pixels.disabled = !enabled.checked; };
+    enabled.onchange = scaleState; scaleState();
     form.append(el("p", "Scale settings are stored as metadata. Original images remain unchanged."));
     const save = el("button", "Save character details"); form.append(save);
     form.onsubmit = e => { e.preventDefault(); run(async () => {
-      await patch({name:name.value, aliases:tags(aliases.value), character_type:type.value,
+      await patch({name:name.value, aliases:aliases(), character_type:type.value,
         height_cm:height.value ? Number(height.value) : null, body_proportions:proportions.value,
         distinguishing_features:features.value, continuity:continuity.value, template_id:template.value,
-        variants:variants.map(f => f()), measurements:JSON.parse(measurements.value || "{}"),
+        variants:variants.map(f => f()), measurements:measurementValues(),
         scale_overlay:{enabled:enabled.checked, label:label.value, pixels_per_cm:pixels.value ? Number(pixels.value) : null}});
       notice.textContent = "Character details saved."; renderReferences();
     }); };
@@ -189,12 +323,37 @@ const CharacterGuides = (() => {
     const p = profile;
     const box = el("section", null, "character-panel");
     box.append(el("h3", "Source references and master"),
-      el("p", "Sources retain their original bytes and IRL provenance. Approval is managed in image review."));
+      el("p", "Review each image and approve it for reuse before selecting a master. Only independent VRL copies can be selected."));
     const master = select(box, "Approved master image", [["","No master selected"],
       ...p.sources.filter(s => s.approved && s.managed).map(s => [s.id,s.title])], p.master_id);
-    box.append(button("Save master selection", () => run(async () => {
-      await patch({master_id:master.value || null}); renderReferences(); notice.textContent = "Master selection saved.";
-    })));
+    const masterHelp = el("p", "", "hint"); box.append(masterHelp);
+    const masterActions = el("div"); box.append(masterActions);
+    // The confirmation names the selected image and the identity it will affect.
+    let masterConfirmation;
+    const clearMasterConfirmation = () => {
+      masterConfirmation?.button.remove(); masterConfirmation?.panel.remove(); masterConfirmation = null;
+    };
+    const saveMaster = button("Save master selection", () => {
+      clearMasterConfirmation();
+      const selected = master.value;
+      const name = p.sources.find(s => s.id === master.value)?.title;
+      masterConfirmation = confirmAction(masterActions, "Confirm master change",
+        name ? "Use “" + name + "” as the master for " + p.name + "?" : "Clear the master for " + p.name + "?",
+        name ? "Set master" : "Clear master", async () => {
+          await patch({master_id:selected || null}); renderReferences(); notice.textContent = "Master selection saved.";
+        });
+      masterConfirmation.button.hidden = true; masterConfirmation.open();
+    });
+    masterActions.append(saveMaster);
+    function masterState() {
+      const eligible = p.sources.some(s => s.approved && s.managed);
+      master.disabled = !eligible && !p.master_id;
+      saveMaster.disabled = master.value === (p.master_id || "");
+      masterHelp.textContent = !eligible && !p.master_id ? "Approve an independent source first to enable master selection." :
+        "Choose a different approved image or clear the current master, then save.";
+      clearMasterConfirmation();
+    }
+    master.onchange = masterState; masterState();
     const cards = el("div", null, "character-sources");
     for (const s of p.sources) {
       const card = el("article", null, "character-source");
@@ -204,24 +363,56 @@ const CharacterGuides = (() => {
       card.append(thumb, el("strong", s.title), el("p", s.width + " × " + s.height + " · " + origin(s.origin)),
         el("p", (s.approved ? "Approved for reuse" : "Awaiting approval") + (p.master_id === s.id ? " · Master" : "")),
         el("p", s.managed ? "Independent VRL copy" : "Linked original"),
-        button("Review image", () => detail(s.id)));
+        button("Review image", () => detail(s.id, {character:true})));
       if (!s.managed) card.append(button("Make independent copy", () => run(async () => {
         profile = await api("characters/" + ident + "/sources", "POST", {asset_id:s.id});
         renderReferences(); notice.textContent = "Independent copy verified.";
       })));
-      if (s.irl_asset_id) card.append(el("p", "IRL source: " + s.irl_asset_id));
+      const action = el("div", null, "character-source-actions"); card.append(action);
+      const revoke = s.approved;
+      const approval = confirmAction(action, revoke ? "Revoke approval" : "Approve for reuse",
+        revoke ? "Remove reuse approval from “" + s.title + "”?" :
+          "Confirm that you have reviewed “" + s.title + "” and approve it for reuse in VRL.",
+        revoke ? "Confirm revocation" : "Confirm approval", async () => {
+          await api("assets/" + s.id, "PATCH", {approved:!revoke});
+          await refresh(); renderReferences(); notice.textContent = revoke ? "Approval revoked." : "Image approved for reuse.";
+        });
+      if (!s.managed || (revoke && p.master_id === s.id)) {
+        approval.button.disabled = true;
+        action.append(el("p", !s.managed ? "Make an independent copy before approval." :
+          "Clear or change the master before revoking approval.", "hint"));
+      }
+      const technical = el("details"); technical.append(el("summary", "Technical details"));
+      technical.append(el("p", "VRL image ID: " + s.id), el("p", "SHA-256: " + s.sha256));
+      if (s.irl_asset_id) technical.append(el("p", "IRL source ID: " + s.irl_asset_id));
+      card.append(technical);
       cards.append(card);
     }
     box.append(cards);
     const available = allAssets.filter(a => !p.sources.some(s => s.id === a.id));
-    const existing = select(box, "Add an existing VRL image", [["","Choose an image"], ...available.map(a => [a.id,a.title])], "");
+    const addPanel = el("section", null, "character-add-source");
+    addPanel.append(el("h4", "Add source"), el("p", "Prefer transferring images from the Image Reference Library to preserve IRL provenance."));
+    if (location.pathname.startsWith("/vrl/")) {
+      addPanel.append(link("Open IRL to transfer", "/image-reference-library"),
+        el("p", "Transfer the image in IRL, then return here and refresh the VRL image list.", "hint"));
+    } else {
+      addPanel.append(el("p", "Transfer from IRL in Ariadne, then return here to select the image.", "hint"));
+    }
+    const existing = select(addPanel, "Existing VRL image", [["","Choose an image"], ...available.map(a => [a.id,a.title])], "");
+    existing.disabled = !available.length;
     const actions = el("div", null, "actions");
-    actions.append(button("Add source", () => run(async () => {
-      if (!existing.value) throw new Error("Choose an image first.");
+    const addExisting = button("Attach selected VRL image", () => run(async () => {
       profile = await api("characters/" + ident + "/sources", "POST", {asset_id:existing.value});
       renderReferences(); notice.textContent = "Source added.";
-    })), button("Import new source", () => { pendingImport = true; $("add").click(); }));
-    box.append(actions);
+    }));
+    addExisting.disabled = true; existing.onchange = () => { addExisting.disabled = !existing.value; };
+    actions.append(addExisting, button("Refresh VRL images", () => run(async () => {
+      await loadAssets(); await refresh(); renderReferences(); notice.textContent = "VRL image list refreshed.";
+    })), button("Import a new image directly", () => { pendingImport = true; $("add").click(); }));
+    addPanel.append(el("p", available.length ? "Choose an existing image to enable attachment." :
+      "No other VRL images are available to attach yet.", "hint"));
+    addPanel.append(actions, el("p", "Direct import creates a VRL copy without an IRL transfer record.", "hint"));
+    box.append(addPanel);
     const slots = el("section", null, "character-panel");
     slots.append(el("h3", "Reference template"),
       el("p", p.complete + " / " + p.total + " dimension-complete · " + p.approved_count + " / " + p.total + " approved"));

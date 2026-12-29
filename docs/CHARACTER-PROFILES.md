@@ -23,6 +23,30 @@ An incompatible assignment remains a draft and does not count as complete or
 approved. No image is cropped, stretched or regenerated. Approval of an image and
 selection of a master are explicit operator actions.
 
+## Character management controls
+
+Use **Open IRL to transfer** for images that belong in the Image Reference
+Library. After transferring, return to the character and refresh the VRL image
+list. Select an existing image and attach it, or use direct import when no IRL
+record is needed. Direct import does not create IRL provenance. Attachment
+retains the existing asset and its provenance.
+
+Review each source before confirming reuse approval. Master selection requires
+an approved independent copy and a separate confirmation. A master cannot be
+revoked until it has been cleared or replaced. Technical IDs and hashes are
+available under each source's **Technical details**.
+
+The collapsed character editor uses individual fields for aliases, accessories
+and measurements. The collapsed template editor supports slot names, groups,
+pixel dimensions and ordering. Slot identities remain stable when labels or
+order change. Removing an assigned slot is blocked by the catalogue. Template
+changes apply to all characters using that template. Empty fields show hints
+without storing example values.
+
+Focused UI checks run with `node --test tests/test_character_management.cjs`
+and `node --test tests/test_character_guides.cjs`. Catalogue regression tests run with
+`python -m unittest discover -s tests -p "test_*.py"`.
+
 Adding a linked asset verifies its hash and publishes an independent managed
 copy before associating it. The original remains untouched. Existing IRL
 provenance stays on the asset. Origin remains photograph, generated or unknown

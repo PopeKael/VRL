@@ -15,7 +15,8 @@ function showIdentity(){
   $("reference-identity").textContent=ref ? ref.name+' · '+human(ref.category)+(ref.master_id===current.id?' · This image is the master':'') :
     'Create a reference identity or attach this image to an existing one.';
   $("master").checked=Boolean(ref&&ref.master_id===current.id);
-  $("master").disabled=!current.approved;
+  const character = ref?.category === "characters" || (!ref && $("ref-category").value === "characters");
+  $("master").disabled = !current.approved || (character && current.root !== null);
 }
   const displayMetadata = value => JSON.stringify(value, (_, v) =>
     typeof v === "string" ? v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "") : v, 2);
@@ -65,7 +66,7 @@ async function gallery(reset = true) {
     $("more").hidden = offset >= data.total;
   } catch (e) { $("status").textContent = e.message; }
 }
-async function detail(id) {
+async function detail(id, {character = false} = {}) {
   try {
     current = await api("assets/" + id);
     refs = await api("references");
@@ -82,6 +83,13 @@ async function detail(id) {
     const linked=refs.find(r=>r.versions.some(v=>v.asset_id===current.id));
     if(linked)$("existing").value=linked.id;
     $("ref-name").value = current.title; showIdentity();
+    $("detail-identity").hidden = character;
+    const master = refs.some(r => r.master_id === current.id);
+    $("edit-approved").disabled = master;
+    $("edit-approval-hint").textContent = master ? "This image is a master. Change or clear its master selection before revoking approval." :
+      character && current.root !== null ? "Make an independent VRL copy before approving this source." :
+      "Approval makes this image available for reuse. Saving a change requires confirmation.";
+    if (character && current.root !== null) $("edit-approved").disabled = true;
     $("detail-status").textContent = legacyService ? "Restart VRL to edit with the updated schema." : "";
     $("save-asset").disabled = legacyService; $("link-ref").disabled = legacyService;
     $("history-output").hidden = true;
@@ -94,6 +102,8 @@ $("detail").addEventListener("close", () => { if (detailViewer) detailViewer.des
 $("detail-form").onsubmit = async e => {
   e.preventDefault();
   try {
+    if ($("edit-approved").checked !== current.approved &&
+        !confirm(($("edit-approved").checked ? "Approve “" : "Revoke reuse approval for “") + current.title + "” ?")) return;
     current = await api("assets/" + current.id, "PATCH", {title:$("edit-title").value,
       description:$("edit-description").value, tags:tags($("edit-tags").value), approved:$("edit-approved").checked,
       origin:$("edit-origin").value, purpose:$("edit-purpose").value});
@@ -103,10 +113,15 @@ $("detail-form").onsubmit = async e => {
   } catch (err) { $("detail-status").textContent = err.message; }
 };
 $("existing").onchange = () => { $("new-ref").hidden = Boolean($("existing").value); showIdentity(); };
+$("ref-category").onchange = showIdentity;
 $("link-ref").onclick = async () => {
   try {
     if ($("master").checked && !current.approved) throw new Error("Save asset approval first.");
     const rid = $("existing").value;
+    const previous = refs.find(r => r.id === rid)?.master_id;
+    const next = $("master").checked ? current.id : previous === current.id ? null : previous;
+    if (next !== previous && !confirm(next ? "Set “" + current.title + "” as the master for this reference?" :
+      "Clear this image as the reference master?")) return;
     const body = rid ? {asset_ids:[current.id]} : {name:$("ref-name").value, category:$("ref-category").value, asset_ids:[current.id]};
     if ($("master").checked) body.master_id = current.id;
     else if(refs.find(r=>r.id===rid)?.master_id===current.id)body.master_id=null;
@@ -180,7 +195,10 @@ $("inspect").onclick = async () => {
   } catch (err) { $("register-error").textContent = err.message; }
   finally { $("inspect").disabled = false; }
 };
-$("open-duplicate").onclick = async () => { const id = duplicate; $("register").close(); if (id) await detail(id); };
+const onCharacterPage = () => new URLSearchParams(location.search).has("character");
+$("open-duplicate").onclick = async () => {
+  const id = duplicate; $("register").close(); if (id) await detail(id, {character:onCharacterPage()});
+};
 $("register-form").onsubmit = async e => {
   e.preventDefault();
   try {
@@ -188,10 +206,11 @@ $("register-form").onsubmit = async e => {
     const body = {...inspected, title:$("title").value, description:$("reg-description").value,
       origin:$("reg-origin").value, purpose:$("reg-purpose").value, tags:tags($("reg-tags").value),
       approved:$("reg-approved").checked, provenance:JSON.parse($("provenance").value || "{}")};
+    if (body.approved && !confirm("Register “" + body.title + "” as approved for reuse?")) return;
     $("register-submit").disabled = true;
     const item = await api("assets", "POST", body);
     window.dispatchEvent(new CustomEvent("vrl-registered", {detail:item}));
-    $("register").close(); await gallery(); await detail(item.id);
+    $("register").close(); await gallery(); await detail(item.id, {character:onCharacterPage()});
   } catch (err) { $("register-error").textContent = err.message; }
   finally { $("register-submit").disabled = false; }
 };
