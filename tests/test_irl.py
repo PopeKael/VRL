@@ -105,8 +105,8 @@ class IRLTests(unittest.TestCase):
         before = digest(self.source)
         result = file_asset(self.cat, ident, True)
         target = self.archive / 'Other' / '2026' / self.source.name
-        self.assertEqual(before, digest(target)); self.assertEqual(before, digest(self.source))
-        self.assertTrue(result['source_retained'])
+        self.assertEqual(before, digest(target)); self.assertFalse(self.source.exists())
+        self.assertFalse(result['source_retained'])
         self.assertEqual(result, file_asset(self.cat, ident, True))
         target.write_bytes(b'conflict')
         with self.assertRaises(ValueError): file_asset(self.cat, ident, True)
@@ -123,14 +123,16 @@ class IRLTests(unittest.TestCase):
         with self.cat.connect() as db:
             db.execute('INSERT INTO operations VALUES(?,?,?,?,?,?,?)',
                        ('test', ident, dest, digest(self.source), stage, 'planned', stamp()))
+        before=digest(self.source)
         file_asset(self.cat, ident, True)
-        self.assertFalse(partial.exists()); self.assertEqual(digest(self.source), digest(self.cat.path('archive', dest)))
+        self.assertFalse(partial.exists()); self.assertEqual(before, digest(self.cat.path('archive', dest)))
 
     def test_cleanup_requires_verified_destination_and_retains_recovery(self):
         ident = self.cat.index('inbox', self.source.name); self.cat.review(ident, {})
         original = self.source.read_bytes()
         with self.assertRaises(ValueError): cleanup_inbox(self.cat, ident, True)
-        file_asset(self.cat, ident, True)
+        from irl.filing import _file_asset
+        _file_asset(self.cat, ident)
         with self.assertRaises(ValueError): cleanup_inbox(self.cat, ident)
         destination = self.archive / 'Other' / '2026' / self.source.name
         destination.write_bytes(b'changed')

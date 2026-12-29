@@ -64,7 +64,7 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(original,digest(target))
         self.assertTrue((self.inbox/'overlay.png').exists())
         filed = file_asset(self.cat,ident,True)
-        self.assertTrue(filed['source_retained'])
+        self.assertFalse(filed['source_retained'])
 
     def test_reconcile_rename_modify_missing_and_offline(self):
         ident = self.asset('one.png')
@@ -153,7 +153,8 @@ class ReadinessTests(unittest.TestCase):
     def test_active_inbox_history_and_reappearing_path(self):
         ident = self.asset('history.png')
         self.cat.review(ident, {'title':'Approved','category':'nature'})
-        file_asset(self.cat, ident, True)
+        from irl.filing import _file_asset
+        _file_asset(self.cat, ident)
         cleanup_inbox(self.cat, ident, True)
         self.assertEqual(0, self.cat.search(root='inbox')['total'])
         self.assertEqual(1, self.cat.search(root='inbox', status='source_removed')['total'])
@@ -197,7 +198,8 @@ class ReadinessTests(unittest.TestCase):
         with self.cat.connect() as db:
             db.execute('INSERT INTO jobs(id,kind,state,request,created,updated,error) VALUES(?,?,?,?,?,?,?)',
                        ('paused-job','classify','paused','{}','1','1','GPU admission denied'))
-        file_asset(self.cat, ident, True)
+        from irl.filing import _file_asset
+        _file_asset(self.cat, ident)
         self.assertEqual('cleanup',self.cat.workflow()['next_action']['kind'])
         cleanup_inbox(self.cat, ident, True)
         action = self.cat.workflow()['next_action']

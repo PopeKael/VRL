@@ -33,17 +33,17 @@ class BatchReadinessTests(unittest.TestCase):
         self.assertEqual(1,reopened.search('Approved Container',root='archive')['total'])
         row = reopened.search(root='archive',compact=True)['items'][0]
         self.assertNotEqual(row['title'],row['filename'])
-        self.assertTrue((self.inbox/'IMG123.png').exists())
+        self.assertFalse((self.inbox/'IMG123.png').exists())
 
     def test_filing_counters_cover_verified_and_cleanup(self):
         self.cat.review(self.ident,{'title':'Red Image','category':'other'})
         self.assertEqual(1,self.cat.summary()['ready_to_file'])
         file_asset(self.cat,self.ident,True)
         s = self.cat.summary()
-        self.assertEqual((0,1,1,0),(s['ready_to_file'],s['archive_verified'],s['awaiting_cleanup'],s['filed']))
+        self.assertEqual((0,1,0,1),(s['ready_to_file'],s['archive_verified'],s['awaiting_cleanup'],s['filed']))
         self.assertEqual(0,s['active_inbox'])
         self.assertEqual(0,self.cat.search(root='inbox',compact=True)['total'])
-        self.assertEqual(1,self.cat.search(root='inbox',status='awaiting_cleanup',compact=True)['total'])
+        self.assertEqual(0,self.cat.search(root='inbox',status='awaiting_cleanup',compact=True)['total'])
         self.assertEqual(1,self.cat.search(root='archive',compact=True)['total'])
         cleanup_inbox(self.cat,self.ident,True)
         s = self.cat.summary()

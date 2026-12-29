@@ -72,7 +72,7 @@ class BatchTests(unittest.TestCase):
         file_asset(self.cat,row['id'],True)
         self.assertTrue(batches.describe(self.cat,row['id'])['filed'])
         self.assertTrue((self.archive/preview['relative']).exists())
-        self.assertTrue(self.cat.path('inbox',approved['path']).exists())
+        self.assertFalse(self.cat.path('inbox',approved['path']).exists())
 
     def test_stale_and_previously_approved_metadata(self):
         job = self.analysed()
@@ -90,7 +90,7 @@ class BatchTests(unittest.TestCase):
 
     def test_collective_api_uses_prepared_destinations(self):
         job = self.analysed()
-        jobs = Jobs(self.cat, allow_writes=True)
+        jobs = Jobs(self.cat, allow_writes=True, allow_cleanup=True)
         self.addCleanup(jobs.close)
         with patch.object(webapi, '_instance', (self.cat,jobs)):
             _, _, prepared = webapi.dispatch('POST',f'/irl/api/v1/batches/{job}/prepare',{})
@@ -101,7 +101,11 @@ class BatchTests(unittest.TestCase):
                 reserved.append(plan['relative'])
                 entries.append(dict(id=ident,token=plan['token'],acknowledged=True,destination=plan['relative']))
             self.assertEqual(len(reserved),len(set(reserved)))
-            _, _, result = webapi.dispatch('POST',f'/irl/api/v1/batches/{job}/approve-and-file',{'entries':entries})
+            route=f'/irl/api/v1/batches/{job}/approve-and-file'
+            with self.assertRaises(ValueError): webapi.dispatch('POST',route,{'entries':entries})
+            body={'entries':entries,'authorization':prepared['authorization'],'confirmed':True}
+            _, _, result = webapi.dispatch('POST',route,body)
+            with self.assertRaises(ValueError): webapi.dispatch('POST',route,body)
             deadline = time.monotonic()+10
             while time.monotonic()<deadline:
                 state = jobs.detail(result['job'])['job']['state']
