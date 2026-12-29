@@ -62,3 +62,17 @@ dialog#register:not(:has(#review[hidden])){width:min(1080px,calc(100vw - 32px));
   dialog#register:not(:has(#review[hidden])){padding:14px}
   #register .inspection-preview,#register .inspection-preview[data-orientation="portrait"]{max-height:220px}
 }
+/* Match the IRL review layout and allow the viewer to use the available width. */
+dialog#detail{width:min(1440px,calc(100vw - 24px));max-width:none;max-height:94dvh;padding:clamp(12px,2vw,28px);overflow:auto}
+#detail-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.85fr);gap:16px 24px}
+.detail-heading{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.detail-visual,.detail-fields{min-width:0;overflow-wrap:anywhere}
+.detail-visual{align-self:start}
+#preview-viewer .rv-stage{height:clamp(250px,55vh,750px)}
+#detail label{margin:8px 0}
+#detail input,#detail textarea,#detail select{width:100%;min-width:0}
+#detail .check input{width:auto}
+#detail details{margin:10px 0}
+#detail dd{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#detail pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){#detail-form{grid-template-columns:minmax(0,1fr)}}

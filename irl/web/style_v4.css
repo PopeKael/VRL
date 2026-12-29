@@ -96,6 +96,7 @@ button.primary:hover,button.primary:focus-visible{background:#8ce0dc;color:#0820
 @media(max-width:600px){.batch-card{grid-template-columns:72px minmax(0,1fr)}.batch-card img{width:72px;height:72px}}
 .card .actions input[type=checkbox]{position:absolute;top:17px;left:17px;z-index:1;width:24px;height:24px;
  margin:0;padding:0;cursor:pointer;accent-color:#69ceca;box-shadow:0 1px 5px #000b}
+.card small{display:block;overflow-wrap:anywhere}
 @media(max-width:720px){
  .library-heading{align-items:flex-start;gap:6px}
  .activity-drawer{max-width:42%}

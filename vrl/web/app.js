@@ -1,5 +1,22 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const human = value => String(value || 'Unknown').replace(/[_-]/g,' ').replace(/^./, c=>c.toUpperCase());
+function showProvenance(value){
+  const target=$("detail-provenance");target.replaceChildren();
+  for(const [key,entry] of Object.entries(value || {})){
+    const term=document.createElement('dt'), description=document.createElement('dd');
+    term.textContent=human(key);
+    description.textContent=typeof entry==='object' ? displayMetadata(entry) : String(entry);
+    target.append(term,description);
+  }
+}
+function showIdentity(){
+  const ref=refs.find(r=>r.id===$("existing").value);
+  $("reference-identity").textContent=ref ? ref.name+' · '+human(ref.category)+(ref.master_id===current.id?' · This image is the master':'') :
+    'Create a reference identity or attach this image to an existing one.';
+  $("master").checked=Boolean(ref&&ref.master_id===current.id);
+  $("master").disabled=!current.approved;
+}
   const displayMetadata = value => JSON.stringify(value, (_, v) =>
     typeof v === "string" ? v.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "") : v, 2);
   const api = async (path, method = "GET", body) => {
@@ -12,7 +29,7 @@ const $ = id => document.getElementById(id);
   return data;
 };
 const tags = s => s.split(",").map(t => t.trim()).filter(Boolean);
-const options = (el, values) => values.forEach(v => el.add(new Option(v, v)));
+const options = (el, values) => values.forEach(v => el.add(new Option(human(v), v)));
 let current = null, refs = [], offset = 0, generation = 0, legacyService = false, detailViewer = null;
 async function gallery(reset = true) {
   const request = ++generation;
@@ -53,20 +70,22 @@ async function detail(id) {
     current = await api("assets/" + id);
     refs = await api("references");
     if (detailViewer) detailViewer.destroy();
-    $("asset-info").textContent = current.kind + " · " + current.width + " × " + current.height +
-      " · " + current.id + " · " + JSON.stringify(current.provenance);
+    $("asset-info").textContent = human(current.origin || current.kind) + ' · ' + current.width + ' × ' + current.height
+      + ' · ' + (current.approved ? 'Approved for reuse' : 'Pending approval');
     $("edit-title").value = current.title; $("edit-description").value = current.description;
     $("edit-tags").value = current.tags.join(", "); $("edit-approved").checked = current.approved;
     $("edit-origin").value = current.origin || "other"; $("edit-purpose").value = current.purpose || "unspecified";
-    $("edit-provenance").value = JSON.stringify(current.provenance, null, 2);
+    showProvenance(current.provenance);
       $("detail-metadata").textContent = displayMetadata(current.source_metadata || {});
     $("existing").replaceChildren(new Option("Create a new reference", ""));
-    refs.forEach(r => $("existing").add(new Option(r.name + " · " + r.category, r.id)));
-    $("ref-name").value = current.title; $("master").checked = false;
+    refs.forEach(r => $("existing").add(new Option(r.name + " · " + human(r.category), r.id)));
+    const linked=refs.find(r=>r.versions.some(v=>v.asset_id===current.id));
+    if(linked)$("existing").value=linked.id;
+    $("ref-name").value = current.title; showIdentity();
     $("detail-status").textContent = legacyService ? "Restart VRL to edit with the updated schema." : "";
     $("save-asset").disabled = legacyService; $("link-ref").disabled = legacyService;
     $("history-output").hidden = true;
-    $("new-ref").hidden = false;
+    $("new-ref").hidden = Boolean($("existing").value);
     if (!$("detail").open) $("detail").showModal();
     detailViewer = ReferenceViewer.mount($("preview-viewer"), {source:"api/v1/assets/" + id + "/content", metadata:{title:current.title}});
   } catch (e) { $("status").textContent = e.message; }
@@ -77,19 +96,24 @@ $("detail-form").onsubmit = async e => {
   try {
     current = await api("assets/" + current.id, "PATCH", {title:$("edit-title").value,
       description:$("edit-description").value, tags:tags($("edit-tags").value), approved:$("edit-approved").checked,
-      origin:$("edit-origin").value, purpose:$("edit-purpose").value, provenance:JSON.parse($("edit-provenance").value)});
+      origin:$("edit-origin").value, purpose:$("edit-purpose").value});
     $("detail-status").textContent = "Asset saved.";
+    showIdentity();
     await gallery();
   } catch (err) { $("detail-status").textContent = err.message; }
 };
-$("existing").onchange = () => { $("new-ref").hidden = Boolean($("existing").value); };
+$("existing").onchange = () => { $("new-ref").hidden = Boolean($("existing").value); showIdentity(); };
 $("link-ref").onclick = async () => {
   try {
     if ($("master").checked && !current.approved) throw new Error("Save asset approval first.");
     const rid = $("existing").value;
     const body = rid ? {asset_ids:[current.id]} : {name:$("ref-name").value, category:$("ref-category").value, asset_ids:[current.id]};
     if ($("master").checked) body.master_id = current.id;
-    await api("references" + (rid ? "/" + rid : ""), rid ? "PATCH" : "POST", body);
+    else if(refs.find(r=>r.id===rid)?.master_id===current.id)body.master_id=null;
+    const saved=await api("references" + (rid ? "/" + rid : ""), rid ? "PATCH" : "POST", body);
+    refs=await api("references");
+    if(!rid)$("existing").add(new Option(saved.name+" · "+human(saved.category),saved.id));
+    $("existing").value=saved.id;$("new-ref").hidden=true;showIdentity();
     $("detail-status").textContent = "Reference saved.";
     await gallery();
   } catch (e) { $("detail-status").textContent = e.message; }
@@ -191,6 +215,8 @@ $("more").onclick = () => gallery(false);
     options($("root"), info.roots);
     if (!info.roots.length) $("source-mode").options[1].disabled = true;
     sourceMode(); await gallery();
+    const asset=new URLSearchParams(location.search).get("asset");
+    if(asset&&/^[a-f0-9-]{36}$/i.test(asset))await detail(asset);
   } catch (e) { $("status").textContent = e.message; }
 })();
 
