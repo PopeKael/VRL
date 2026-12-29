@@ -35,6 +35,19 @@ def consume_authorization(job, entries, token):
         del _authorizations[token]
 
 
+def take_prepared(job, token, ids):
+    """Consume a complete server-held preview after explicit operator approval."""
+    with _authorization_lock:
+        record = _authorizations.get(token) if isinstance(token,str) else None
+        if (not record or record[0]<time.monotonic() or record[1]!=job
+                or set(record[2])!=set(ids)):
+            raise ValueError('The complete batch needs a fresh, validated preview.')
+        entries = [dict(id=i,token=record[2][i][0],destination=record[2][i][1],acknowledged=True)
+                   for i in ids]
+        del _authorizations[token]
+        return entries
+
+
 def candidate(item, result):
     """Prepare the same proposed fields for individual and batch review."""
     if item['status'] == 'reviewed':
@@ -64,8 +77,56 @@ def candidate(item, result):
             'tags':item['tags'] or p.get('tags',[]), 'details':d}
 
 
-def describe(cat, ident):
+
+def continuation_info(cat, ident):
+    """Discover a previously indexed filing without approving or changing it."""
+    with cat.connect() as db:
+        row=db.execute("""SELECT a.root,a.status,a.path,a.sha256,o.id operation,
+            o.destination,o.sha256 op_sha,o.state,b.path archive_path,b.sha256 archive_sha,e.reason
+            FROM assets a JOIN operations o ON o.asset_id=a.id
+            JOIN asset_links l ON l.source_id=a.id AND l.relation='filed_as'
+            JOIN assets b ON b.id=l.target_id AND b.root='archive'
+            LEFT JOIN exceptions e ON e.asset_id=a.id AND e.resolved=0
+            WHERE a.id=? AND o.state IN ('planned','verified_stage','verified_destination','indexed','retained')
+            ORDER BY o.updated DESC LIMIT 1""",(ident,)).fetchone()
+    if not row or row['root']!='inbox' or row['status']!='reviewed': return None
+    if not row['sha256'] or row['sha256']!=row['op_sha'] or row['sha256']!=row['archive_sha']: return None
+    if row['destination'].casefold()!=row['archive_path'].casefold(): return None
+    reason=row['reason']
+    if reason and not (reason.startswith('Filing approval disputed.') or reason.startswith('Filing requires attention:')):
+        return None
+    return dict(row)
+
+
+def continuation_plan(cat, info):
+    from .catalogue import digest
+    from .filing_policy import validate_filename
+    relative=info['destination']
+    filename=Path(relative).name
+    validate_filename(filename)
+    destination=cat.path('archive',relative)
+    if not destination.is_file() or digest(destination)!=info['sha256']:
+        raise ValueError('Existing archive copy failed SHA-256 verification. Source retained.')
+    source=cat.path('inbox',info['path'])
+    recovery=cat.data/'retained-inbox'/(info['operation']+'.original')
+    if source.exists():
+        if source.samefile(destination) or digest(source)!=info['sha256']:
+            raise ValueError('Incoming source failed SHA-256 verification. Source retained.')
+    elif not recovery.is_file() or digest(recovery)!=info['sha256']:
+        raise ValueError('Neither the incoming source nor a verified recovery copy is available.')
+    if recovery.exists() and digest(recovery)!=info['sha256']:
+        raise ValueError('Existing recovery copy failed SHA-256 verification.')
+    return dict(relative=relative,filename=filename,duplicate=True)
+
+
+def describe(cat, ident, filing_job=None):
     item = cat.get(ident)
+    if filing_job and item['lifecycle']=='filing':
+        with cat.connect() as db:
+            own = db.execute("""SELECT 1 FROM job_items i JOIN jobs j ON j.id=i.job_id
+                WHERE i.item=? AND j.id=? AND j.kind='file' AND j.state='running'""",
+                (ident,filing_job)).fetchone()
+        if own: item = dict(item,lifecycle='awaiting_approval')
     result = item.get('suggestion') or {}
     if result and item['status'] in ('indexed','unverified'):
         item = dict(item,status='needs_review')
@@ -106,7 +167,7 @@ def members(cat, job):
             row = db.execute('SELECT * FROM filing_batches WHERE id=?',(job,)).fetchone()
             if not row: raise ValueError('Batch not found.')
             ids = [r[0] for r in db.execute('SELECT asset_id FROM filing_batch_items WHERE batch_id=? ORDER BY asset_id',(job,))]
-        if not ids or len(ids)>10000: raise ValueError('Batch size must be between 1 and 10000.')
+        if not ids: raise ValueError('Batch is empty.')
         deferred = {r[0] for r in db.execute('SELECT asset_id FROM batch_deferrals WHERE job_id=?',(job,))}
         deferred.update(r[0] for r in db.execute('SELECT asset_id FROM filing_batch_exclusions WHERE batch_id=?',(job,)))
     return dict(row), ids, deferred
@@ -206,9 +267,9 @@ def defer(cat, job, ids, value):
     return {'ok':True}
 
 
-def approve(cat, job, entries):
+def approve(cat, job, entries, *, filing_job=None, job_request=None):
     _, group, deferred = members(cat,job)
-    if not isinstance(entries,list) or not 1 <= len(entries) <= 10000: raise ValueError('Select eligible images.')
+    if not isinstance(entries,list) or not entries: raise ValueError('Select eligible images.')
     ids = [e['id'] for e in entries]
     if len(set(ids)) != len(ids) or not set(ids).issubset(group) or set(ids) & deferred:
         raise ValueError('Batch selection changed or includes deferred images.')
@@ -219,7 +280,7 @@ def approve(cat, job, entries):
             raise ValueError('A selected image was deferred. Refresh batch results.')
         prepared = []
         for entry in entries:
-            item = describe(cat,entry['id'])
+            item = describe(cat,entry['id'],filing_job=filing_job)
             if item['token'] != entry.get('token') or item['blocking']:
                 raise ValueError('Metadata or filing state changed. Refresh batch results.')
             if item['concerns'] and entry.get('acknowledged') is not True:
@@ -244,4 +305,9 @@ def approve(cat, job, entries):
             cat.event(db,'reviewed',ident,{'batch':job,'classification_acknowledged':bool(item['concerns']),
                       'before':{k:before[k] for k in ('title','description','category','tags','status','details')},
                       'after':dict(fields,status='reviewed')})
+        if filing_job and job_request is not None:
+            # Approval and its restart checkpoint must commit together.
+            checkpoint = dict(job_request)
+            checkpoint.pop('approval',None)
+            db.execute('UPDATE jobs SET request=? WHERE id=?',(dump(checkpoint),filing_job))
     return ids

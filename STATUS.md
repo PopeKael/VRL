@@ -1,5 +1,10 @@
 # IRL and VRL implementation status
 
+## Pending Inbox filing · 2026-12-29
+
+- The Inbox recovers pending saved analysis and prepares filing destinations
+  automatically. See [pending Inbox filing](docs/IRL-PENDING-BATCH-2026-12-29.md).
+
 ## Batch preview recovery · 2026-12-29
 
 Slow filing previews now use short polling requests with progress and retry.
