@@ -4,6 +4,17 @@ The companion Image Reference Library is integrated into Ariadne as an independe
 
 VRL is a local-first catalogue for visual production references. It runs as a standalone browser application on Windows 11 and other systems with Python 3.11 or newer. It needs no GPU, generation engine or Ariadne installation.
 
+## Current milestone — 29 December 2026
+
+IRL and VRL serve different purposes:
+
+- **IRL — the image warehouse:** searchable archive, incoming discovery, AI-assisted metadata, human approval and verified filing with recovery protection.
+- **VRL — the production reference workshop:** curated asset identities, approved master images, versions and reuse across creative workflows. It remains independently usable; selected IRL assets can be imported.
+
+The final assisted IRL production test in Ariadne analysed and filed **160/160 images**, with zero destination failures or exclusions. The existing archive was inventoried, not fully semantically enriched. Unattended processing remains disabled; VRL continuity acceptance is a separate milestone.
+
+Read the [development retrospective and production acceptance](docs/DEVELOPMENT-RETROSPECTIVE-2026-12-29.md), [operating guide](docs/IRL-OPERATIONS.md), and [current status](STATUS.md).
+
 ## Install and run
 
 From this checkout in PowerShell
@@ -70,3 +81,11 @@ The photo check uses a temporary catalogue and a CPU simulation in place of a re
 See [architecture and API](docs/architecture.md), [Ariadne integration and rollback](docs/integration.md) and [verification status](STATUS.md). The MIT licence applies to this code. Images retain their own rights.
 
 Interface review screenshots are available for [Create](docs/screenshots/dashboard.jpg) and [registration](docs/screenshots/registration.jpg). They use isolated fixtures and simulated runtime status.
+
+## Help and community
+
+Report reproducible bugs or practical improvement ideas through [GitHub Issues](https://github.com/PopeKael/VRL/issues). Please keep personal images, credentials and private configuration out of public reports.
+
+Part of [Garage Alchemy](https://garage.dia.net.au/): useful tools, practical experiments, and the lessons learned while building them.
+
+**Support is optional:** [Buy Me a Coffee](https://buymeacoffee.com/warrengerdes) · [Join the Tribe on Patreon](https://www.patreon.com/c/chanyawazza). No payment is required to use or contribute under the project's licence.

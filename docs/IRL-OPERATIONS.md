@@ -1,5 +1,11 @@
 # IRL implementation and operation
 
+## Current assisted workflow — 29 December 2026
+
+The integrated Ariadne deployment has passed operator acceptance for assisted ingestion. Select images across pages, analyse once, review saved metadata and flagged concerns, then explicitly approve and file. The final filing operation verifies archive and catalogue state, retains recovery copies and removes the incoming source under the configured cleanup safeguards. A held or failed validation must be resolved before submission; no model rerun is needed merely to address filing concerns.
+
+The accepted batch was 160/160 analysed and filed with no destination failures or exclusions. See the [development retrospective](DEVELOPMENT-RETROSPECTIVE-2026-12-29.md) and [status](../STATUS.md) for the exact tested integration revisions and unresolved limitations. The initial checkpoint observations and benchmark entries below are historical; do not interpret their earlier pending-acceptance statements as present status. Unattended processing remains disabled; no existing-archive migration is authorised.
+
 ## Layout
 
 `irl/` is the Image Reference Library core and browser views. It has no dependency on VRL or a model. Ariadne installs a copy under `control-plane/irl` and dispatches through `irl_bridge.py`. The existing VRL service and standalone launcher remain unchanged. The optional import adapter copies selected bytes to VRL and records the IRL ID, hash and source location. Imported assets await VRL approval.

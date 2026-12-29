@@ -1,5 +1,16 @@
 # IRL and VRL implementation status
 
+## Assisted production acceptance · 2026-12-29
+
+- Live operator acceptance on the integrated Ariadne deployment: 12/12 and 160/160 filed in full; 80/80 analysed, 78 eligible filed initially and the two held validation cases subsequently resolved and filed.
+- Final four-page batch: 160/160 analysed in 19:55, 160 validated, zero destination failures/exclusions, 160 filed and indexed with archive/catalogue/recovery verification and source cleanup.
+- At synchronization, accepted source revisions were Ariadne `c8a5dc1` and VRL `3d99e83`; both local and remote trees matched according to the development report. VRL 66 Python + 7 JavaScript, Ariadne 12 Python and Create UI checks passed.
+- Assisted IRL is operationally accepted; unattended processing remains disabled. VRL continuity workflows and semantic enrichment of the existing archive are separate milestones.
+- Deferred: top pagination, prominent exception actions, select-all-matching, unattended policies and in-place archive enrichment. Intermittent cold-start timeout and the historical initiating event of an unexpected filing request are not conclusively explained.
+- See the [full development retrospective and acceptance record](docs/DEVELOPMENT-RETROSPECTIVE-2026-12-29.md).
+
+The dated entries below remain historical checkpoints, not the current release state.
+
 ## Approved filing workflow · 2026-12-28
 
 - Approved Inbox images prepare their destination on opening and offer filing after validation. AI suggestions remain optional and collapsed.
