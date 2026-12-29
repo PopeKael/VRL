@@ -14,6 +14,7 @@ import uuid
 from PIL import Image, ImageOps, UnidentifiedImageError
 from operation_state import BatchActivity
 from . import metadata
+from .characters import CharacterProfiles
 
 _thumbnails = BatchActivity('vrl', 'VRL thumbnails', 'Generating thumbnails')
 
@@ -84,7 +85,7 @@ CREATE TABLE IF NOT EXISTS events(
 """
 
 
-class Library:
+class Library(CharacterProfiles):
     def __init__(self, data_dir, roots=None, storage_dir=None):
         self.data = Path(data_dir).resolve()
         self.data.mkdir(parents=True, exist_ok=True)
@@ -120,6 +121,7 @@ class Library:
             configured.mkdir(parents=True, exist_ok=True)
             self.blobs = configured
             db.execute("INSERT OR REPLACE INTO settings VALUES('managed_storage',?)", (str(configured),))
+        self.init_characters()
 
     @contextmanager
     def connect(self):
@@ -392,6 +394,12 @@ class Library:
             desc = str(fields.get("description", old.get("description", "")))[:4000]
             master = fields.get("master_id", old.get("master_id"))
             ident = ident or uid()
+            is_character = db.execute("SELECT 1 FROM character_profiles WHERE ref_id=?", (ident,)).fetchone()
+            if is_character and category != "characters":
+                raise ValueError("Character identities must remain in the characters category.")
+            if is_character and db.execute("""SELECT 1 FROM character_profiles p JOIN refs r ON r.id=p.ref_id
+                    WHERE lower(r.name)=lower(?) AND r.id<>?""", (name, ident)).fetchone():
+                raise ValueError("A character with this name already exists.")
             if old:
                 db.execute("UPDATE refs SET name=?,category=?,description=?,tags=? WHERE id=?",
                            (name, category, desc, encode(tags), ident))
@@ -403,6 +411,8 @@ class Library:
                 n = db.execute("SELECT COALESCE(MAX(ordinal),0)+1 FROM versions WHERE ref_id=?", (ident,)).fetchone()[0]
                 db.execute("INSERT OR IGNORE INTO versions VALUES(?,?,?,?)", (ident, aid, n, now()))
             if master:
+                if is_character and not db.execute("SELECT 1 FROM assets WHERE id=? AND root IS NULL", (master,)).fetchone():
+                    raise ValueError("Character master must be a managed source reference.")
                 if not db.execute("SELECT 1 FROM versions v JOIN assets a ON a.id=v.asset_id WHERE v.ref_id=? AND a.id=? AND a.approved=1",
                                   (ident, master)).fetchone():
                     raise ValueError("Master must be an approved version of this reference.")

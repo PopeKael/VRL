@@ -69,9 +69,10 @@ def handler_for(library):
                     mime, data = resource(path[1:])
                     self.reply(200, data, mime)
                     return
-                if method == "GET" and path in ("/", "/app.js", "/style.css"):
-                    file = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}[path]
+                if method == "GET" and path in ("/", "/app.js", "/characters.js", "/style.css"):
+                    file = {"/": "index.html", "/app.js": "app.js", "/characters.js": "characters.js", "/style.css": "style.css"}[path]
                     mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
+                            "characters.js": "text/javascript; charset=utf-8",
                             "style.css": "text/css; charset=utf-8"}[file]
                     self.reply(200, (WEB / file).read_bytes(), mime)
                     return
@@ -120,6 +121,22 @@ def handler_for(library):
                         result = library.asset(ident)
                     elif method == "PATCH" and not part:
                         result = library.update_asset(ident, body)
+                    else:
+                        raise KeyError("Route not found.")
+                elif path == "/api/v1/character-templates" and method in ("GET", "POST"):
+                    result = library.character_templates() if method == "GET" else library.save_character_template(body)
+                elif (m := re.fullmatch(r"/api/v1/character-templates/([a-z][a-z0-9_-]{0,63})", path)) and method == "PATCH":
+                    result = library.save_character_template(body, m[1])
+                elif path == "/api/v1/characters" and method in ("GET", "POST"):
+                    result = library.characters() if method == "GET" else library.create_character(body)
+                elif (m := re.fullmatch(rf"/api/v1/characters/({ID})(/sources)?", path)):
+                    ident, sources = m.groups()
+                    if method == "GET" and not sources:
+                        result = library.character(ident)
+                    elif method == "PATCH" and not sources:
+                        result = library.update_character(ident, body)
+                    elif method == "POST" and sources:
+                        result = library.add_character_source(ident, body.get("asset_id"))
                     else:
                         raise KeyError("Route not found.")
                 elif method == "GET" and path == "/api/v1/references":

@@ -5,9 +5,10 @@
 <body>
 <header><div><small>LOCAL CREATIVE TOOLS</small><h1>Visual Reference Library</h1>
 <p>Organise reusable visual references while keeping originals in place.</p></div>
-<button id="add">Register asset</button></header>
+<div class="actions"><a class="button" href="?view=characters">Characters</a><button id="add">Register asset</button></div></header>
 <main>
 <p id="service-notice" class="error" role="status" hidden></p>
+<section id="asset-browser">
 <section class="filters" aria-label="Gallery filters">
 <input id="search" placeholder="Search titles, tags and references" aria-label="Search">
 <select id="kind" aria-label="Asset origin"><option value="">All origins</option></select>
@@ -17,6 +18,8 @@
 </section>
 <p id="operation-status" role="status" aria-live="polite"></p><p id="status" role="status"></p><section id="gallery" class="gallery"></section>
 <button id="more" hidden>Load more</button>
+</section>
+<section id="character-workspace" hidden></section>
 </main>
 <dialog id="register"><form id="register-form">
 <div class="register-heading"><h2>Register asset</h2>
@@ -73,5 +76,5 @@
 <p id="detail-status" role="status"></p>
 </section>
 </form></dialog>
-<script src="reference-viewer.js"></script><script src="app.js"></script>
+<script src="reference-viewer.js"></script><script src="app.js"></script><script src="characters.js"></script>
 </body></html>

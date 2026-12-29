@@ -190,6 +190,7 @@ $("register-form").onsubmit = async e => {
       approved:$("reg-approved").checked, provenance:JSON.parse($("provenance").value || "{}")};
     $("register-submit").disabled = true;
     const item = await api("assets", "POST", body);
+    window.dispatchEvent(new CustomEvent("vrl-registered", {detail:item}));
     $("register").close(); await gallery(); await detail(item.id);
   } catch (err) { $("register-error").textContent = err.message; }
   finally { $("register-submit").disabled = false; }
