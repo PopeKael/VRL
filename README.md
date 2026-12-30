@@ -15,6 +15,9 @@ The final assisted IRL production test in Ariadne analysed and filed **160/160 i
 
 Read the [development retrospective and production acceptance](docs/DEVELOPMENT-RETROSPECTIVE-2026-12-29.md), [operating guide](docs/IRL-OPERATIONS.md), and [current status](STATUS.md).
 
+The [Historical Archive workflow](docs/IRL-HISTORICAL-ARCHIVE.md) provides
+root-only discovery and independently authorised, resumable filing.
+
 The character reference system extends VRL identities with structured profiles,
 configurable reference templates and a default 15-slot pack. The Characters
 gallery shows approved masters and completion counts. Operators review and

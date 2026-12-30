@@ -1,5 +1,16 @@
 # IRL and VRL implementation status
 
+## Historical Archive · 2026-12-30
+
+- Root-only historical discovery, independently authorised processing, persistent
+  exceptions and verified moves are implemented. Full processing requires
+  explicit acceptance of a controlled subset and a separate start.
+- The read-only baseline found 25,963 root images. Three reviewed temporary
+  copies filed successfully. Three admitted vision samples were held for review.
+  Production archive files remain unchanged.
+- See [Historical Archive](docs/IRL-HISTORICAL-ARCHIVE.md) for evidence,
+  recovery and activation instructions. Production acceptance remains pending.
+
 ## Development checkpoint · 2026-12-30
 
 - Persistent transfer notification dismissal and refresh are implemented.
