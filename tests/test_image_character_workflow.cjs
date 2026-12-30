@@ -11,6 +11,7 @@ test('image review opens the saved character identity without changing approval'
   elements['ref-name'].value = 'Chanya'; elements['ref-category'].value = 'characters';
   const calls = [];
   const context = vm.createContext({$:id => elements[id], current:{id:'asset', approved:false}, refs:[],
+    window:{vrlNavigation:{href:query=>'?' + new URLSearchParams(query).toString()}}, URLSearchParams,
     api:async (path, method, body) => {
       calls.push({path, method, body});
       return path === 'references' && !method ? [{id:'ref', category:'characters'}] : {id:'ref', category:'characters'};

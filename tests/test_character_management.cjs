@@ -33,6 +33,7 @@ class Option extends Node {
   constructor(text, value) { super("option", text); this.value = value; }
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+const vrlNavigation = {href: query => '?' + new URLSearchParams(query).toString()};
 
 test("character gallery uses approved masters, scrolls and refreshes on return", async () => {
   const root = new Node("section"), elements = {"character-workspace":root}, events = {};
@@ -44,7 +45,7 @@ test("character gallery uses approved masters, scrolls and refreshes on return",
   ];
   const document = {getElementById:id => elements[id] ||= new Node("section"),
     createElement:tag => new Node(tag), createElementNS:(_,tag) => new Node(tag)};
-  const window = {addEventListener:(name, fn) => { events[name] = fn; }};
+  const window = {vrlNavigation, addEventListener:(name, fn) => { events[name] = fn; }};
   const api = async route => route === "characters" ? structuredClone(profiles) :
     route === "character-templates" ? [{id:"default", name:"Default", slots:[]}] : [];
   const context = vm.createContext({document, window, Option, URLSearchParams,
@@ -104,7 +105,7 @@ async function fixture() {
     createTextNode:text => new Node("text",text), querySelectorAll:() => []
   };
   const context = vm.createContext({document, Option, URLSearchParams, location:{search:"?character=character", pathname:"/vrl/"},
-    window:{addEventListener() {}}, $:document.getElementById, api, human:s => s, confirm:() => true});
+    window:{vrlNavigation, addEventListener() {}}, $:document.getElementById, api, human:s => s, confirm:() => true});
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../vrl/web/characters.js"),"utf8"), context);
   await tick();
   const find = (tag, text) => root.findAll(n => n.tag === tag && n.textContent === text);

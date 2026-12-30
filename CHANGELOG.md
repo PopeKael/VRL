@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added return navigation from Ariadne-hosted VRL to the originating IRL page.
+- Removed the dependency on a second refresh to hide a successfully dismissed
+  transfer notification and guarded against stale responses.
+
 - Added persistent dismissal of completed IRL-to-VRL notifications. Empty
   transfer panels are hidden and new receipts appear on refresh.
 

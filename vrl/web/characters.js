@@ -147,7 +147,7 @@ const CharacterGuides = (() => {
       const position = track.scrollLeft;
       track.replaceChildren();
       for (const p of profiles) {
-        const card = el("a", null, "character-gallery-card"); card.href = "?character=" + encodeURIComponent(p.id);
+        const card = el("a", null, "character-gallery-card"); card.href = window.vrlNavigation.href({character:p.id});
         const portrait = el("span", null, "character-gallery-portrait");
         // Only an approved master is displayed. Never substitute an unapproved source.
         const master = p.sources?.find(s => s.id === p.master_id && s.approved && s.managed);
@@ -198,7 +198,7 @@ const CharacterGuides = (() => {
       try {
         const p = await api("characters", "POST", {name:name.value, character_type:type.value,
           template_id:template.value, reference_id:adopt.value || null});
-        location.href = "?character=" + p.id;
+        location.href = window.vrlNavigation.href({character:p.id});
       } finally { submit.disabled = false; }
     }); };
     root.append(form); templateEditor();
@@ -507,7 +507,7 @@ const CharacterGuides = (() => {
     templates = await api("character-templates");
     if (!ident) { await listing(); return; }
     await refresh(); await loadAssets();
-    root.replaceChildren(link("All characters", "?view=characters"), el("h2", profile.name), notice);
+    root.replaceChildren(link("All characters", window.vrlNavigation.href({view:'characters'})), el("h2", profile.name), notice);
     referenceArea = el("div"); root.append(referenceArea); renderReferences(); profileForm(); templateEditor();
   });
 })();

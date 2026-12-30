@@ -1,6 +1,7 @@
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101923;color:#e4edf4}
 *{box-sizing:border-box}body{margin:0}header,main{max-width:1440px;margin:auto;padding:24px clamp(16px,4vw,60px)}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #344656}
+.ariadne-return{position:sticky;top:0;z-index:2;background:#101923;padding:10px clamp(16px,4vw,60px);border-bottom:1px solid #344656}
 h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(26px,4vw,44px)}small{color:#7ddbc5;letter-spacing:.15em}
 p{color:#afc1d0}button,input,select,textarea{font:inherit;border:1px solid #435869;border-radius:8px;padding:10px;background:#192938;color:inherit}
 button{cursor:pointer}button:hover{border-color:#7ddbc5}button:first-child,#add{background:#206f66;color:white}

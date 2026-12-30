@@ -117,9 +117,10 @@
   </symbol>
 </defs>
 </svg>
+<nav class="ariadne-return" aria-label="Return navigation" hidden><a class="button" data-ariadne-return>Back to Ariadne</a></nav>
 <header><div><small>LOCAL CREATIVE TOOLS</small><h1>Visual Reference Library</h1>
 <p>Organise reusable visual references while keeping originals in place.</p></div>
-<div class="actions"><a class="button" href="?view=characters">Characters</a><button id="add">Register asset</button></div></header>
+<div class="actions"><a class="button" data-vrl-characters href="?view=characters">Characters</a><button id="add">Register asset</button></div></header>
 <main>
 <p id="service-notice" class="error" role="status" hidden></p>
 <section id="asset-browser">
@@ -137,6 +138,7 @@
 </main>
 <dialog id="register"><form id="register-form">
 <div class="register-heading"><h2>Register asset</h2>
+<a class="button" data-ariadne-return hidden>Back to Ariadne</a>
 <p>Select a source, inspect its metadata, then review the editable values.</p></div>
 <section class="source-panel" aria-label="Source and inspection">
 <label>Source<select id="source-mode"><option value="upload">Upload a copy</option><option value="link">Link existing file</option></select></label>
@@ -170,7 +172,7 @@
 </div>
 </form></dialog>
 <dialog id="detail"><form id="detail-form">
-<div class="detail-heading"><h2>Review reference image</h2><button type="button" data-close="detail">Close</button></div>
+<div class="detail-heading"><h2>Review reference image</h2><a class="button" data-ariadne-return hidden>Back to Ariadne</a><button type="button" data-close="detail">Close</button></div>
 <section class="detail-visual"><div id="preview-viewer"></div><p id="asset-info"></p>
 <details><summary>Source provenance</summary><dl id="detail-provenance"></dl></details>
 <details><summary>Technical metadata</summary><pre id="detail-metadata"></pre></details></section>
@@ -195,5 +197,34 @@
 <p id="detail-status" role="status"></p>
 </section>
 </form></dialog>
+<script id="vrl-navigation">
+(() => {
+  const params = new URLSearchParams(location.search);
+  const raw = params.get('returnTo');
+  let destination = null;
+  if (location.pathname === '/vrl/' && raw && raw.startsWith('/') && !raw.startsWith('//')) {
+    try {
+      const url = new URL(raw, location.origin);
+      if (url.origin === location.origin && ['/image-reference-library', '/create'].includes(url.pathname)) {
+        destination = url.pathname + url.search;
+      }
+    } catch (_) { /* Ignore invalid return destinations. */ }
+  }
+  if (!destination && location.pathname === '/vrl/') destination = '/create';
+  window.vrlNavigation = {
+    href(query) {
+      const next = new URLSearchParams(query);
+      if (destination) next.set('returnTo', destination);
+      return '?' + next.toString();
+    }
+  };
+  document.querySelector('[data-vrl-characters]').href = window.vrlNavigation.href({view:'characters'});
+  if (!destination) return;
+  document.querySelectorAll('[data-ariadne-return]').forEach(link => {
+    link.href = destination; link.target = '_top'; link.hidden = false;
+  });
+  document.querySelector('.ariadne-return').hidden = false;
+})();
+</script>
 <script src="reference-viewer.js"></script><script src="app.js"></script><script src="characters.js"></script>
 </body></html>

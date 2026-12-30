@@ -197,7 +197,7 @@ $("link-ref").onclick = async () => {
     $("existing").value=saved.id;$("new-ref").hidden=true;showIdentity();
     // The reference ID is also the persistent character profile ID.
     $("open-character").hidden = saved.category !== "characters";
-    if (saved.category === "characters") $("open-character").href = "?character=" + encodeURIComponent(saved.id);
+    if (saved.category === "characters") $("open-character").href = window.vrlNavigation.href({character:saved.id});
     $("detail-status").textContent = "Reference saved.";
     await gallery();
   } catch (e) { $("detail-status").textContent = e.message; }
