@@ -1,5 +1,15 @@
 # IRL and VRL implementation status
 
+## Development checkpoint · 2026-12-30
+
+- Persistent transfer notification dismissal and refresh are implemented.
+- VRL passed 89 Python and 23 JavaScript tests. Focused Ariadne checks ran
+  24 Python tests with one standalone-module skip and passed six JavaScript
+  tests. The full Ariadne suite was not rerun.
+- See [transfer notifications](docs/TRANSFER-NOTIFICATIONS.md) for verification,
+  the prior regression limitations and rollback. Existing production data was
+  not modified by the tests.
+
 ## Character references and operator corrections · 2026-12-29
 
 - Structured character profiles, configurable templates and 15 illustrated slots

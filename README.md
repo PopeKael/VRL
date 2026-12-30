@@ -28,6 +28,10 @@ The Ariadne regression investigation remains partially failing. See the
 for the 12 outstanding modules and verification limits.
 Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
+The IRL transfer panel lets operators dismiss completed VRL notifications.
+Dismissals persist in the IRL catalogue and leave transfer history and images
+untouched. See [transfer notifications](docs/TRANSFER-NOTIFICATIONS.md).
+
 ## Install and run
 
 From this checkout in PowerShell

@@ -70,7 +70,8 @@ class GatewayIntegrationTests(unittest.TestCase):
                 tree = ast.parse((ARIADNE/"server.py").read_text(encoding="utf-8"))
                 cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "AriadneHandler")
                 methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in {"vrl_request", "do_PATCH"}]
-                namespace = {"urlparse":urlparse, "vrl_request_id":gateway.vrl_request_id, "vrl_trace":gateway.vrl_trace}
+                namespace = {"urlparse":urlparse, "vrl_request_id":gateway.vrl_request_id,
+                             "vrl_trace":gateway.vrl_trace, "SHUTDOWN_REQUESTED":False}
                 exec(compile(ast.Module(body=methods, type_ignores=[]), str(ARIADNE/"server.py"), "exec"), namespace)
                 class Core(BaseHTTPRequestHandler):
                     vrl_request = namespace["vrl_request"]

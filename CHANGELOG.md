@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added persistent dismissal of completed IRL-to-VRL notifications. Empty
+  transfer panels are hidden and new receipts appear on refresh.
+
 ### 29 December 2026
 
 - Added structured character profiles, configurable reference templates and a
