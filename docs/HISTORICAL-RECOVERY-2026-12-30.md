@@ -34,25 +34,35 @@ recovered through the existing journaled move path. Original files are never
 overwritten. Recovery records preserve the previous exception state and reason
 until successful filing.
 
-The current 857-image recovery job is `4065bc5d-119c-4148-8b88-1d91032d822f`.
-It reuses saved analysis and performs a single recorded repair inference only
-for missing descriptions. The job is running and remains independently
-checkpointed. Its live counters and any new exceptions are in the catalogue.
-This record makes no recovery completion claim. The separate unrestricted job
-remains paused and has not been resumed.
+The 857-image recovery job `4065bc5d-119c-4148-8b88-1d91032d822f`
+filed 835 images using existing analysis. The remaining 22 had empty
+descriptions after the generic repair. A required-description JSON schema
+through the same model and GPU admission path repaired those records in three
+bounded jobs. All 22 then filed through the verified engine. The original
+analysis and repair events remain in the audit trail. The catalogue now reports
+1,639 filed, 24,324 pending and no current historical exceptions. The separate
+unrestricted job remains paused and has not been resumed. An independent
+read-only pass verified all 857 destination SHA-256 hashes against both
+catalogue and journal, preserved filenames, matching paths, absent source
+files and cleaned journal states. The pass reported zero discrepancies.
+The production browser showed 1,639 filed, 24,324 remaining and zero
+exceptions or failures. Three obsolete root catalogue records were also found
+after their sources had been removed. Historical browsing now hides filed
+source records unless root discovery confirms a physical reappearance, which
+is surfaced for review. The host log reported animated idle playback.
 
-Three fresh production-core restarts were navigated immediately in the internal
-browser without an HTTP preflight, retry or manual refresh. Document TTFB was
-488, 39 and 34 ms. Usable controls appeared at 1,343, 903 and 616 ms, and the
-first thumbnail loaded at 1,398, 830 and 600 ms. The control-plane restart to
-new core socket took 16.83, 23.58 and 45.53 seconds. These were new production
-core processes under the existing resident Host. Windows itself and its file
-cache were not restarted, so this evidence is not a three-boot cold-OS test.
-The prior 30-second retry symptom did not recur in these three measured
-navigations. Historical root discovery is separate background work. Earlier
-telemetry measured it between 6.4 and 11.0 seconds, while local catalogue and
-worker construction took approximately 3–8 ms. A stale-while-revalidate fix
-keeps the last inventory available through refreshes.
+Three fresh production-core restarts after the startup correction were navigated
+in the internal browser without an HTTP preflight, retry or manual refresh.
+Document TTFB was 812, 555 and 654 ms. Usable controls appeared at 1,955,
+1,578 and 1,574 ms, and the first thumbnail loaded at 1,879, 1,569 and
+1,569 ms. The control-plane restart to the new core socket took 23.23,
+25.77 and 55.69 seconds. These were new production core processes under the
+existing resident Host. Windows itself and its file cache were not restarted,
+so this evidence is not a three-boot cold-OS test. The prior retry symptom
+did not recur in these three navigations. Historical root discovery remains
+background work. Local catalogue and worker construction took approximately
+3–8 ms in earlier traces. Stale-while-revalidate keeps the last inventory
+available through refreshes.
 
 The production browser selected three new root images, started a bounded job,
 stopped after one verified image, and resumed the remaining two. The UI showed
@@ -68,14 +78,16 @@ been verified. The existing Rust Host calibration path verified the model's
 profile and released its lease before the sample resumed. No alternate
 inference or filing path was introduced.
 
-Photo Vault cold start now separates gallery browsing from archive discovery.
-The original logs show the catalogue count reaching 73.7 seconds and archive
-directory facts 55.5 seconds during concurrent startup activity. Later stage
-timings put root enumeration at 6.4–11.0 seconds and directory facts at 291 ms.
-Those measurements identify SMB discovery as the remaining variable stage,
-while the live page rendered the local catalogue independently. The exact
-30-second historical symptom was not reproduced during the three measured
-core restarts.
+Photo Vault cold start separates gallery browsing from archive discovery and
+catalogue maintenance. Original logs showed the catalogue count reaching
+73.7 seconds and directory facts 55.5 seconds. A subsequent live trace during
+recovery measured 28.8 seconds of root enumeration, 123.5 seconds of directory
+facts and a 127.4-second catalogue count overlapping the write path. The first
+correction alone had left this contention in place. Enumeration now publishes
+the root list before missing directory facts are indexed in short background
+transactions. Browsing reads the existing catalogue immediately. Start waits
+for directory indexing to finish and displays that state. This prevents the
+initial inventory writes from holding the first gallery response hostage.
 
 ## Earlier incident evidence
 

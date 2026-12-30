@@ -33,14 +33,16 @@ Resume uses the saved job checkpoint. Startup recovery pauses active work and
 never resumes it automatically.
 
 Recover selected or bulk exceptions reuses saved semantic results. Missing
-descriptions may receive one recorded repair inference. Original exception
+descriptions may receive one recorded, schema-constrained description repair.
+Original analysis and repair attempts remain in the audit trail. Original exception
 reasons remain visible until a filing is verified. A recovery request event
 records the previous state and reason. Genuine ambiguity, policy violations,
 conflicts, and filing failures remain in the exception queue.
 
 Archive discovery is read-only and root-only. After the first inventory,
 stale-while-revalidate refresh keeps the last verified gallery available while
-background SMB enumeration runs. A refresh failure is displayed without
+background SMB enumeration runs. Missing directory facts are indexed in short
+transactions after the root list is published. Processing waits for indexing. A refresh failure is displayed without
 discarding the available catalogue view. Each image is independently checked
 before classification and filing.
 

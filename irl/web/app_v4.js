@@ -1156,12 +1156,12 @@ async function initHistorical(){
   const selection=[...selected].map(id=>selectionInfo.get(id));
   const pending=selection.every(i=>i?.historical_state==='pending');
   const held=selection.length>0&&selection.length<=10&&selection.every(i=>['exception','failure'].includes(i?.historical_state));
-  window.historicalCanStart=!busy&&(!active||(j.state==='paused'&&j.full&&selected.size>0))&&!!data?.counts?.remaining;
+  window.historicalCanStart=!data?.inventory_pending&&!busy&&(!active||(j.state==='paused'&&j.full&&selected.size>0))&&!!data?.counts?.remaining;
   $('historical-sample').disabled=!info.historical||!window.historicalCanStart||selected.size>10||!pending;
-  $('historical-recover').disabled=busy||!info.historical||!held||!!(active&&!(j.state==='paused'&&j.full));
-  $('historical-full').disabled=busy||!info.historical||!!active||!data?.counts?.remaining;
+  $('historical-recover').disabled=busy||!!data?.inventory_pending||!info.historical||!held||!!(active&&!(j.state==='paused'&&j.full));
+  $('historical-full').disabled=busy||!!data?.inventory_pending||!info.historical||!!active||!data?.counts?.remaining;
   $('historical-stop').disabled=stopPending||!j||!['queued','running'].includes(j.state);
-  $('historical-resume').disabled=busy||!info.historical||j?.state!=='paused'||!j?.resume_ready;
+  $('historical-resume').disabled=busy||!!data?.inventory_pending||!info.historical||j?.state!=='paused'||!j?.resume_ready;
  };
  window.historicalControls=controls;
  async function load(refresh=false){
@@ -1184,6 +1184,7 @@ async function initHistorical(){
    (j.current?' · '+j.current:'')+(j.operation&&!(j.state==='running'&&j.operation.startsWith('Paused'))?' · '+j.operation:'')+(j.error?' · '+j.error:''):
     'No historical job has been started.';
    if(d.discovery_warning)$('historical-progress').textContent+=' · Archive refresh failed: '+d.discovery_warning;
+   if(d.inventory_pending)$('historical-progress').textContent+=' · Indexing missing catalogue facts in the background; browsing remains available.';
    if(!info.historical)$('historical-progress').textContent+=' · Archive writes and local inference are required to start.';
    if(j?.state==='paused'&&!j.resume_ready)$('historical-progress').textContent+=' · Full resume awaits controlled sample acceptance.';
    const bar=$('historical-bar');bar.hidden=!j;if(j){bar.max=j.total||1;bar.value=done;}
