@@ -139,11 +139,10 @@ def describe(cat, ident, filing_job=None):
         allowed = cat.taxonomy()['subjects']
         if fields['category'].split('/')[0] not in allowed:
             hard.append('Choose an enabled classification.')
-        for issue in quality(dict(item, **fields), cat.data):
-            if issue in ('Unresolved uncertainty requires review','Classification uncertainty requires review'):
-                concerns.append(issue)
-            else:
-                hard.append(issue)
+        from .semantic import quality_findings
+        blocking, warnings = quality_findings(dict(item, **fields), cat.data)
+        hard.extend(blocking)
+        concerns.extend(warnings)
     if filed: hard.append('Already filed or linked to an archive copy.')
     if item['lifecycle'] in ('filing','cleanup_pending','exception'):
         hard.append('Lifecycle requires attention: '+item['lifecycle']+'.')
