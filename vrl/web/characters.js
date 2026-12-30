@@ -441,7 +441,7 @@ const CharacterGuides = (() => {
     box.append(cards);
     const available = allAssets.filter(a => !p.sources.some(s => s.id === a.id));
     const addPanel = el("section", null, "character-add-source");
-    addPanel.append(el("h4", "Add source"), el("p", "Prefer transferring images from the Image Reference Library to preserve IRL provenance."));
+    addPanel.append(el("h4", "Add source"), el("p", "Prefer transferring images from the Photo Vault to preserve Photo Vault provenance."));
     if (location.pathname.startsWith("/vrl/")) {
       addPanel.append(link("Open IRL to transfer", "/image-reference-library"),
         el("p", "Transfer the image in IRL, then return here and refresh the VRL image list.", "hint"));

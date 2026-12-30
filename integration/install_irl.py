@@ -37,7 +37,7 @@ def build(ariadne):
       <p>Approved production references and visual continuity.</p></div>
       <a class="ws-button primary" href="/visual-reference-library">Open library</a></article>
     <article class="vrl-banner irl-banner"><div class="vrl-banner-mark" aria-hidden="true">▧</div>
-      <div><span class="workspace-kicker">ARCHIVE</span><h2>Image Reference Library</h2>
+      <div><span class="workspace-kicker">ARCHIVE</span><h2>Photo Vault</h2>
       <p>Discover, classify and manage the image archive.</p></div>
       <a class="ws-button primary" href="/image-reference-library">Open library</a></article>
   </section>
@@ -55,7 +55,7 @@ def build(ariadne):
                                      '["/create","/image-reference-library","/visual-reference-library/discover","/image","/video"')
     files['vrl-workspace.html'] = replace(files['vrl-workspace.html'],
         '<iframe title="Visual Reference Library"',
-        '<a class="ws-button" href="/visual-reference-library/discover">Discover from IRL</a>\n<iframe allow="fullscreen" allowfullscreen title="Visual Reference Library"')
+        '<a class="ws-button" href="/visual-reference-library/discover">Discover from Photo Vault</a>\n<iframe allow="fullscreen" allowfullscreen title="Visual Reference Library"')
     return files
 
 

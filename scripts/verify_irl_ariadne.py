@@ -52,7 +52,7 @@ def main():
 
         def api(path, data=None): return json.loads(call('/irl/api/v1/' + path, data))
         try:
-            assert b'Image Reference Library' in call('/create')
+            assert b'Photo Vault' in call('/create')
             assert b'Discover from IRL' in call('/visual-reference-library')
             assert b'irl-ui.js' in call('/image-reference-library')
             assert b'irl-ui.js' in call('/visual-reference-library/discover')
