@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Historical Assisted Review now highlights missing filing requirements beside
+  the fields, applies saved recommendations after an empty legacy review, and
+  offers the next outstanding image after verified filing. Destination file
+  timestamps are recorded for subsequent previews.
+
 - Added **Recover and file** in Assisted Review for approved historical failures
   and exceptions. The action confirms and uses verified historical filing without
   resuming the full job. Renamed the bulk control to **Recover selected images**.

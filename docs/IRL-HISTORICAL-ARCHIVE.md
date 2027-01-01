@@ -63,6 +63,25 @@ transactions after the root list is published. Processing waits for indexing. A 
 discarding the available catalogue view. Each image is independently checked
 before classification and filing.
 
+### Completing an individual review
+
+Assisted Review lists outstanding filing requirements and highlights the
+corresponding fields. Use **Accept all recommended changes** to apply saved AI
+suggestions. Check the resulting category and description. Save manual edits
+with **Save reviewed metadata**. **Recover and file** becomes available once
+the approved record meets the filing requirements. After verification, use
+**Next outstanding image** to continue. The original failure remains in the audit
+history. Metadata approval alone does not move the file.
+
+An older empty review could store default values that made saved suggestions
+appear stale. Acceptance now allows those defaults while still rejecting
+genuine intervening edits. Verified filing records the destination timestamp
+so subsequent previews can read the published file.
+
+The workflow was exercised in the internal browser against an isolated
+synthetic catalogue and files. Production images and the paused full job were
+left unchanged.
+
 ## Diagnostics and verification
 
 Production stage timings are written to

@@ -1,5 +1,12 @@
 # IRL and VRL implementation status
 
+## Historical review guidance · 2027-01-01
+
+- Corrected missing-category and description guidance, saved recommendation
+  acceptance after empty legacy reviews, and destination timestamp recording.
+- Verified the isolated browser workflow through filing and next-image navigation.
+  Production processing remains paused. See the historical archive guide.
+
 ## Historical review recovery · 2027-01-01
 
 - Assisted Review offers **Recover and file** for saved, approved historical
