@@ -1,5 +1,15 @@
 # IRL and VRL implementation status
 
+## Historical review recovery · 2027-01-01
+
+- Assisted Review offers **Recover and file** for saved, approved historical
+  failures and exceptions. The existing verified move path reconciles the paused
+  full-job checkpoint after filing and preserves the original error in audit.
+- Renamed the bulk action **Recover selected images**. Focused historical tests
+  passed in VRL and Ariadne, with JavaScript checks for confirmation and wording.
+- Historical processing remains paused. Live browser acceptance of the new action
+  has not been performed. See [Historical Archive](docs/IRL-HISTORICAL-ARCHIVE.md).
+
 ## Historical Archive · 2026-12-30
 
 - Root-only historical discovery, independently authorised processing, persistent

@@ -46,6 +46,16 @@ full historical job paused. Alternatively, select up to ten held images in
 Historical Archive and choose **Recover selected images**. A successful recovery
 updates the historical record and reconciles matching paused full-job items.
 
+The direct action is enabled after metadata is approved and saved. It submits
+one image, requires confirmation and reuses the existing move journal and hash
+checks. If the saved approval changes before processing, the worker holds the
+image for review. Check Bulk jobs if submission or filing cannot be confirmed.
+The original failure is retained in the recovery audit.
+
+Focused tests cover failures and exceptions with missing historical asset links,
+verified filing, checkpoint reconciliation, preserved pause state and confirmation.
+The tests use disposable files. Live browser acceptance remains outstanding.
+
 Archive discovery is read-only and root-only. After the first inventory,
 stale-while-revalidate refresh keeps the last verified gallery available while
 background SMB enumeration runs. Missing directory facts are indexed in short

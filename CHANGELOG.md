@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added **Recover and file** in Assisted Review for approved historical failures
+  and exceptions. The action confirms and uses verified historical filing without
+  resuming the full job. Renamed the bulk control to **Recover selected images**.
+
 - Added return navigation from Ariadne-hosted VRL to the originating IRL page.
 - Removed the dependency on a second refresh to hide a successfully dismissed
   transfer notification and guarded against stale responses.
