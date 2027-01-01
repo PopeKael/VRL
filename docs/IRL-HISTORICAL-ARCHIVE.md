@@ -65,6 +65,13 @@ before classification and filing.
 
 ### Completing an individual review
 
+When an individual recovery finds the intended filename occupied, it tries a
+dated subfolder beneath the intended year folder. If that is also occupied,
+it tries a SHA-256 subfolder. The original filename is preserved, existing
+files are never overwritten, and the chosen path is recorded in the audit.
+If no safe path is available, the image remains held for review. This routing
+applies to individual reviewed recovery only.
+
 Assisted Review lists outstanding filing requirements and highlights the
 corresponding fields. Use **Accept all recommended changes** to apply saved AI
 suggestions. Check the resulting category and description. Save manual edits

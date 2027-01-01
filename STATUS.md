@@ -1,5 +1,11 @@
 # IRL and VRL implementation status
 
+## Historical filename collisions · 2027-01-01
+
+- Individual recovery routes occupied filenames into a dated subfolder,
+  with a hash subfolder if needed. Full historical processing retains its
+  existing conflict hold. Tests use disposable files.
+
 ## Historical review guidance · 2027-01-01
 
 - Corrected missing-category and description guidance, saved recommendation

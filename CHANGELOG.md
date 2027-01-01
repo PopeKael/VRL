@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Individual historical recovery now preserves the filename in a dated
+  subfolder when the intended destination is occupied. Existing files remain
+  untouched and the chosen destination is recorded in the filing audit.
+
 - Historical Assisted Review now highlights missing filing requirements beside
   the fields, applies saved recommendations after an empty legacy review, and
   offers the next outstanding image after verified filing. Destination file
