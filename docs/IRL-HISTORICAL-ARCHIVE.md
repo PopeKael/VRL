@@ -39,6 +39,13 @@ reasons remain visible until a filing is verified. A recovery request event
 records the previous state and reason. Genuine ambiguity, policy violations,
 conflicts, and filing failures remain in the exception queue.
 
+For an individual failure or exception, open **Inspect catalogue**, approve and
+save the metadata, then choose **Recover and file** in Assisted Review. Confirm
+the verified filing operation. The action uses the saved approval and leaves the
+full historical job paused. Alternatively, select up to ten held images in
+Historical Archive and choose **Recover selected images**. A successful recovery
+updates the historical record and reconciles matching paused full-job items.
+
 Archive discovery is read-only and root-only. After the first inventory,
 stale-while-revalidate refresh keeps the last verified gallery available while
 background SMB enumeration runs. Missing directory facts are indexed in short
