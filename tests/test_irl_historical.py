@@ -54,6 +54,30 @@ class HistoricalTests(unittest.TestCase):
             time.sleep(.01)
         self.fail('Job timed out')
 
+    def test_job_status_survives_unavailable_archive_discovery(self):
+        from irl import webapi
+        from irl.catalogue import dump, stamp
+        from unittest.mock import MagicMock
+        ident = '45a48c16-424a-485e-9955-bb7945708cec'
+        with self.cat.connect() as db:
+            db.execute('INSERT INTO jobs(id,kind,state,request,created,updated) VALUES(?,?,?,?,?,?)',
+                       (ident,'historical','running',dump({'full':True}),stamp(),stamp()))
+            db.executemany('INSERT INTO job_items(job_id,item,state) VALUES(?,?,?)',
+                           [(ident,'a.jpg','done'),(ident,'b.jpg','running'),(ident,'c.jpg','pending')])
+        worker = MagicMock()
+        worker.catalogue = self.cat
+        with patch.object(webapi,'instance',return_value=(self.cat,worker)), \
+             patch.object(h,'discovery',side_effect=AssertionError('Status must not scan the archive')):
+            code,_,body = webapi._dispatch('GET','/irl/api/v1/historical/status')
+            self.assertEqual(code,200)
+            self.assertEqual(body['job']['id'],ident)
+            self.assertEqual(body['job']['current'],'b.jpg')
+            self.assertEqual(body['job']['counts'],{'done':1,'running':1,'pending':1})
+            self.assertTrue(body['job']['full'])
+            _,_,stopped = webapi._dispatch('POST','/irl/api/v1/historical/'+ident+'/stop',{'confirmed':True})
+            self.assertEqual(stopped['state'],'stopping')
+            self.assertEqual(h.job_status(self.cat)['state'],'stopping')
+
     def test_review_recovery_files_failures_and_exceptions_without_inference(self):
         from irl.catalogue import dump, stamp
         images = []

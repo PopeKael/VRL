@@ -1,5 +1,16 @@
 # IRL and VRL implementation status
 
+## Historical refresh recovery · 2027-01-01
+
+- Historical job status is recovered independently of archive discovery, so a
+  slow scan cannot disable Stop after a page refresh. Existing hosts can recover
+  active jobs from library activity while newer hosts use the checkpoint endpoint.
+- Verified the live Ariadne page reconnected to the advancing job with Stop
+  enabled. An isolated browser fixture verified refresh, stop at a transaction
+  boundary and resume from the saved checkpoint. The production job was not stopped.
+- The Python checkpoint endpoint becomes available on the next normal core
+  restart. The installed JavaScript supports the currently running core already.
+
 ## Historical filename collisions · 2027-01-01
 
 - Individual recovery routes occupied filenames into a dated subfolder,
