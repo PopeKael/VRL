@@ -80,13 +80,14 @@ class HistoricalTests(unittest.TestCase):
 
     def test_quick_gallery_matches_catalogue_and_paginates_without_count(self):
         from irl.catalogue import stamp
-        from irl import webapi
+        from irl import webapi, historical_gallery
         for name in ('a.png','b.png','c.png','nested/d.png'):
             self.image(name)
             self.cat.index('archive',name)
         with self.cat.connect() as db:
             db.execute("INSERT INTO historical_items(path_key,source,state,updated) VALUES(?,?,'filed',?)",
                        ('b.png','b.png',stamp()))
+        historical_gallery._save(self.cat, historical_gallery._read(self.cat))
         with patch.object(webapi,'instance',return_value=(self.cat,object())):
             _,_,first=webapi._dispatch('GET','/irl/api/v1/assets?root=archive&historical=1&quick=1&compact=1&limit=1')
             _,_,second=webapi._dispatch('GET','/irl/api/v1/assets?root=archive&historical=1&quick=1&compact=1&limit=1&offset=1')
@@ -401,7 +402,9 @@ class HistoricalTests(unittest.TestCase):
             db.execute('UPDATE jobs SET request=? WHERE id=?',(dump({'root':'archive','full':True}),job))
         with self.cat.connect() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM job_items WHERE job_id=? AND state='running'",(job,)).fetchone()[0],0)
-        h.action(j,job,'resume',confirmed=True)
+        # A directory-facts refresh must not block resuming the durable queue.
+        with patch.dict(h._cache, {str(self.root): {'inventory_pending': True}}):
+            h.action(j,job,'resume',confirmed=True)
         self.wait_state(job)
 
     def test_saved_analysis_reused_and_failure_does_not_block(self):

@@ -1,5 +1,85 @@
 # IRL and VRL implementation status
 
+## Cold-start gallery recovery · 2027-01-02
+
+- A real cold start exposed an 80-second first snapshot build. Concurrent
+  requests received a retry response while it ran. The previous live check
+  had used an already-warm snapshot.
+- Persist the disposable gallery snapshot beside the catalogue and load it
+  immediately after restart. Refresh it in the background and retain the
+  last good copy. Cache writes are atomic and limited to once per five minutes.
+- Prepared the cache from a read-only catalogue connection and started the
+  canonical host. The internal browser showed 42 cards, oldest-first sorting,
+  page 43–84, and the Resume confirmation. Cancelled the confirmation so the
+  job remains paused. No external browser or GitHub checkpoint was used.
+
+## Historical gallery recovery · 2027-01-02
+
+- Removed the 30-second SQL interruption and global gallery admission gate
+  that caused repeated 503 responses. Historical browsing now uses a
+  read-optimised in-memory snapshot, refreshed in the background.
+- Resume no longer depends on directory-facts indexing. The inventory worker
+  excludes paused job queues as well as active queues.
+- Installed the correction in Ariadne and gracefully restarted the idle
+  core. The live internal browser showed 42 cards, oldest-first navigation
+  to 43–84, and an enabled Resume control. No job was resumed.
+- Backups are in `.work/gallery-recovery-backup-20270102-153524`.
+  No GitHub checkpoint was made.
+
+## Gallery contention handling · 2027-01-02
+
+- Replaced seven sequential catalogue requests with one 42-record read.
+  Cards are painted in rows of six, yielding between rows.
+- The browser lets an active read finish and coalesces navigation to the
+  latest request. Failed refreshes retain the previous gallery and retry
+  with increasing delays. Historical job changes schedule a throttled refresh.
+- The API admits one quick gallery read at a time and returns a retryable
+  busy response for competing reads. SQLite gallery queries have a busy
+  timeout and a progress deadline. Storage I/O can still delay interruption.
+- Synced the four changed runtime files to the Ariadne control plane.
+  Backups are in `.work/gallery-backup-20270102-152357`. The running
+  Python host must load the changes on its next start. No host restart or
+  processing job was initiated.
+- All 117 Python and 38 JavaScript tests passed. Tests cover coalescing,
+  delayed retry, preserved cards, and API admission. Live acceptance during
+  historical processing remains outstanding. Hold the GitHub checkpoint.
+
+## Progressive gallery and review navigation · 2027-01-02
+
+- Staged the Photo Vault changes in VRL and the Ariadne control plane for
+  operator acceptance. No GitHub checkpoint has been made for this work.
+- The gallery uses 42 slots, six columns at desktop widths of at least
+  1200 px, and ordered six-record requests. Placeholders render immediately.
+  Completed cards remain visible if a later batch fails. Thumbnails retain
+  browser lazy loading after the first eight.
+- Recommendations now have a navigation button, an acceptance control beside
+  the recommendations, and a return control. Accepting all returns focus to
+  the review heading after the save succeeds.
+- Regression tests passed. An internal-browser test used a read-only copy of
+  the real catalogue, simulated indexing on the copy, and synthetic thumbnails.
+  It verified 42 cards in six columns, Next, sorting and selection. One run
+  measured placeholders at 107 ms, first visible record and thumbnail at
+  560 ms, and all metadata at 689 ms. All thumbnails settled at 14.1 seconds
+  after scrolling through the page. These are preview timings.
+- A second preview initialized the serving catalogue on its first request
+  while the copy was being indexed. Placeholders appeared at 111 ms, the first
+  record was inserted at 165 ms, the first synthetic thumbnail loaded at
+  180 ms, and all metadata completed at 363 ms. The first visible record
+  was observed at 375 ms. Catalogue initialization took 9.48 ms.
+- The slowest recorded asset request in that run took 741.6 ms, including a
+  578.13 ms SQLite connection stage with 0 ms reported thread CPU time.
+  This shows a wait in the connection stage in the preview. It does not
+  establish the cause of the earlier production stalls.
+- Previous production logs recorded 47–153 second page stages. The snapshot
+  tests did not reproduce that stall. Its exact live cause remains unproven.
+  New request IDs and thread CPU timings distinguish SQL execution, fetching
+  and elapsed waiting in the next live run.
+- For operator acceptance, open the Historical Archive with `&perf=1` and
+  inspect Library activity → Page load timings. Check Next, sort, selection,
+  review navigation and actual thumbnails during ordinary background work.
+  Keep Knowledge Vault ingestion running. Hold the GitHub checkpoint until
+  acceptance. The installed core loads the Python changes at its next start.
+
 ## Historical gallery loading · 2027-01-02
 
 - Historical browsing now reads a bounded catalogue page without waiting for
