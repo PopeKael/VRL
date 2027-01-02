@@ -50,10 +50,10 @@ if(location.pathname==='/image-reference-library' && !history.state?.irlBrowse){
  const p=new URLSearchParams(location.search);
  const view=p.get('view')||'browse';
  if(['browse','inbox','historical'].includes(view)&&[...p.keys()].every(k=>['view','perf'].includes(k))){
-  const key='q=&category=&root='+(view==='inbox'?'inbox':'archive')+(view==='historical'?'&historical=1':'')+'&offset=0&limit=40&sort=newest&compact=1';
+  const key='q=&category=&root='+(view==='inbox'?'inbox':'archive')+(view==='historical'?'&historical=1&quick=1':'')+'&offset=0&limit=40&sort=newest&compact=1';
   const controller=new AbortController();
   window.irlInitialPage={key,controller,promise:fetch('/irl/api/v1/assets?'+key,
-   {signal:controller.signal}).catch(error=>({error}))};
+   {signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])}).catch(error=>({error}))};
  }
 }
 </script>

@@ -1,5 +1,18 @@
 # IRL and VRL implementation status
 
+## Historical gallery loading · 2027-01-02
+
+- Historical browsing now reads a bounded catalogue page without waiting for
+  an exact count or root discovery. Pagination reports whether more rows exist.
+- Root verification starts after the gallery renders. Its progress is polled
+  separately, and routine refreshes are spaced fifteen minutes apart.
+- Focused historical Python and JavaScript tests passed. The installed core
+  was gracefully restarted to load the backend changes. The live internal
+  browser displayed photo previews and loaded the next page. The historical
+  job remained paused at 18,591 of 25,963 during verification.
+- Rollback requires reverting the gallery changes in both repositories and
+  restarting the core to reload the previous Python code.
+
 ## Historical refresh recovery · 2027-01-01
 
 - Historical job status is recovered independently of archive discovery, so a

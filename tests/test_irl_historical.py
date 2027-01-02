@@ -78,6 +78,23 @@ class HistoricalTests(unittest.TestCase):
             self.assertEqual(stopped['state'],'stopping')
             self.assertEqual(h.job_status(self.cat)['state'],'stopping')
 
+    def test_quick_gallery_matches_catalogue_and_paginates_without_count(self):
+        from irl.catalogue import stamp
+        from irl import webapi
+        for name in ('a.png','b.png','c.png','nested/d.png'):
+            self.image(name)
+            self.cat.index('archive',name)
+        with self.cat.connect() as db:
+            db.execute("INSERT INTO historical_items(path_key,source,state,updated) VALUES(?,?,'filed',?)",
+                       ('b.png','b.png',stamp()))
+        with patch.object(webapi,'instance',return_value=(self.cat,object())):
+            _,_,first=webapi._dispatch('GET','/irl/api/v1/assets?root=archive&historical=1&quick=1&compact=1&limit=1')
+            _,_,second=webapi._dispatch('GET','/irl/api/v1/assets?root=archive&historical=1&quick=1&compact=1&limit=1&offset=1')
+        self.assertIsNone(first['total'])
+        self.assertTrue(first['has_more'])
+        self.assertFalse(second['has_more'])
+        self.assertEqual({r['filename'] for r in first['items']+second['items']},{'a.png','c.png'})
+
     def test_review_recovery_files_failures_and_exceptions_without_inference(self):
         from irl.catalogue import dump, stamp
         images = []

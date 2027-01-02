@@ -13,7 +13,7 @@ function setup(request, initial = null) {
   const context = {$, request, info:{historical:true}, selected:new Set(), selectionInfo:new Map(),
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     document:{hidden:false,addEventListener(){}}, setInterval:()=>1, safe:fn=>fn, confirm:()=>true,
-    pageReady:false, window:{}, notice(){}, browse:async()=>{}, el:()=>({append(){}}), link:()=>({}), base:''};
+    pageReady:false, window:{addEventListener(){}}, notice(){}, browse:async()=>{}, el:()=>({append(){}}), link:()=>({}), base:''};
   vm.createContext(context);
   vm.runInContext(source.slice(start,end), context);
   context.initHistorical();
